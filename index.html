@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#03060f" />
   <title>Frontlines: World 3D</title>
   <!-- Three.js r128 for interactive 3D Globe, D3 v7 & TopoJSON for real Natural Earth 50m world borders -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -43,9 +46,16 @@
     #globeContainer {
       position: fixed;
       inset: 0;
-      width: 100vw;
-      height: 100vh;
+      width: 100%;
+      height: 100%;
       cursor: grab;
+      overflow: hidden;
+    }
+
+    #globeContainer canvas {
+      width: 100% !important;
+      height: 100% !important;
+      display: block;
     }
 
     #globeContainer.dragging {
@@ -55,8 +65,8 @@
     #overlayCanvas {
       position: fixed;
       inset: 0;
-      width: 100vw;
-      height: 100vh;
+      width: 100%;
+      height: 100%;
       pointer-events: none;
       z-index: 10;
     }
@@ -1539,12 +1549,44 @@
     }
 
     body.mobile-ui #selectBanner {
-      top: max(54px, calc(env(safe-area-inset-top) + 46px));
+      top: max(12px, env(safe-area-inset-top));
       left: 10px;
       right: 10px;
       transform: none;
       max-width: none;
       padding: 8px 11px;
+    }
+
+    body.mobile-ui.in-embed #selectBanner {
+      top: max(54px, calc(env(safe-area-inset-top) + 46px));
+    }
+
+    body.mobile-ui #selectBanner h2 {
+      font-size: 12px;
+      letter-spacing: 0.7px;
+    }
+
+    body.mobile-ui #selectBanner p {
+      font-size: 10px;
+    }
+
+    /* Scaled-down 2-row Top Bar (full width on standalone Safari; clears top-left close button in preview embed) */
+    body.mobile-ui #topCommandBar {
+      top: max(8px, env(safe-area-inset-top));
+      left: 8px;
+      right: 8px;
+      transform: none;
+      max-width: none;
+      width: auto;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 4px;
+      padding: 5px 7px;
+      overflow: visible;
+    }
+
+    body.mobile-ui.in-embed #topCommandBar {
+      left: 56px;
     }
 
     body.mobile-ui #selectBanner h2 {
@@ -1741,8 +1783,15 @@
 
     @media (max-width: 820px) {
       #buildBar,
-      #bottomControls {
-        display: none;
+      #bottomControls,
+      #brandCard {
+        display: none !important;
+      }
+      #selectBanner {
+        left: 10px;
+        right: 10px;
+        transform: none;
+        max-width: none;
       }
       #mobileDock {
         display: flex;
@@ -2841,6 +2890,9 @@
       touchStartY: 0,
       touchWasPinch: false,
       lastTouchTime: 0,
+      viewW: window.innerWidth,
+      viewH: window.innerHeight,
+      userMovedCam: false,
       frontierCache: null,
       // Phase 3 Diplomacy State
       diplomacyMode: 'sandbox', // 'sandbox' | 'alliances'
@@ -2932,7 +2984,7 @@
     const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 300);
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setSize(window.innerWidth, window.innerHeight, false);
     globeContainer.appendChild(renderer.domElement);
 
     scene.add(new THREE.AmbientLight(0xffffff, 1.0));
@@ -3038,7 +3090,9 @@
     }
 
     function getMaxCamDist() {
-      const aspect = Math.max(0.38, window.innerWidth / Math.max(1, window.innerHeight));
+      const w = state.viewW || window.innerWidth;
+      const h = state.viewH || window.innerHeight;
+      const aspect = Math.max(0.38, w / Math.max(1, h));
       return aspect < 1 ? Math.min(78.0, Math.max(46.0, 31.0 / aspect)) : 42.0;
     }
 
@@ -3051,7 +3105,9 @@
     }
 
     function resetCamera() {
-      const defaultDist = window.innerHeight > window.innerWidth
+      const w = state.viewW || window.innerWidth;
+      const h = state.viewH || window.innerHeight;
+      const defaultDist = h > w
         ? Math.min(50.0, getMaxCamDist() * 0.74)
         : 23.5;
       state.flyTarget = { lon: 0.25, lat: 0.52, dist: defaultDist };
@@ -3074,10 +3130,11 @@
     }
 
     function pickGlobeGrid(clientX, clientY) {
-      const w = window.innerWidth;
-      const h = window.innerHeight;
-      ndcVec.x = (clientX / w) * 2 - 1;
-      ndcVec.y = -(clientY / h) * 2 + 1;
+      const rect = globeContainer.getBoundingClientRect();
+      const w = Math.max(1, rect.width || state.viewW);
+      const h = Math.max(1, rect.height || state.viewH);
+      ndcVec.x = ((clientX - rect.left) / w) * 2 - 1;
+      ndcVec.y = -((clientY - rect.top) / h) * 2 + 1;
       raycaster.setFromCamera(ndcVec, camera);
       const hits = raycaster.intersectObject(globeMesh, false);
       if (hits.length === 0 || !hits[0].uv) return null;
@@ -3096,8 +3153,8 @@
 
       _projTmp.copy(vec3).project(camera);
       if (_projTmp.z > 1.0) return false;
-      outObj.x = (_projTmp.x * 0.5 + 0.5) * window.innerWidth;
-      outObj.y = (-_projTmp.y * 0.5 + 0.5) * window.innerHeight;
+      outObj.x = (_projTmp.x * 0.5 + 0.5) * state.viewW;
+      outObj.y = (-_projTmp.y * 0.5 + 0.5) * state.viewH;
       outObj.visibility = Math.min(1, (dot - rSq * 0.94) / (Math.sqrt(camLenSq) * GLOBE_RADIUS * 0.25));
       return true;
     }
@@ -3402,6 +3459,7 @@
       state.hoverPreview = null;
       state.missilePreview = null;
       state.warsMenuOpen = false;
+      state.userMovedCam = false;
       clearTouchSelection();
       state.alliances.clear();
       state.truces.clear();
@@ -4625,9 +4683,14 @@
     }
 
     function syncMobileLayout() {
-      const mobile = window.innerWidth <= 820;
+      const w = state.viewW || globeContainer.clientWidth || window.innerWidth;
+      const mqMobile = !!(window.matchMedia && window.matchMedia('(max-width: 820px)').matches);
+      const mobile = w <= 820 || mqMobile;
+      let isEmbed = false;
+      try { isEmbed = window.self !== window.top; } catch (e) { isEmbed = true; }
       state.isMobileUI = mobile;
       document.body.classList.toggle('mobile-ui', mobile);
+      document.body.classList.toggle('in-embed', isEmbed);
       const actionBtn = document.getElementById('btnMobileAction');
       const findBtn = document.getElementById('btnMobileSearch');
       if (actionBtn) actionBtn.style.display = (state.phase === 'playing') ? 'inline-flex' : 'none';
@@ -7349,10 +7412,17 @@
         rebuildMapTexture();
       }
 
+      // Auto-resync WebGL + 2D overlay if iOS Safari settles or resizes without firing window.resize
+      const curW = Math.max(1, Math.round(globeContainer.clientWidth || document.documentElement.clientWidth || window.innerWidth));
+      const curH = Math.max(1, Math.round(globeContainer.clientHeight || document.documentElement.clientHeight || window.innerHeight));
+      if (curW !== state.viewW || curH !== state.viewH) {
+        resizeViewport();
+      }
+
       renderer.render(scene, camera);
 
-      const w = window.innerWidth;
-      const h = window.innerHeight;
+      const w = state.viewW;
+      const h = state.viewH;
       octx.clearRect(0, 0, w, h);
 
       if (state.phase === 'loading') {
@@ -8088,6 +8158,7 @@
       if (e.button !== 0) return;
       state.isDragging = true;
       state.dragMoved = false;
+      state.userMovedCam = true;
       state.flyTarget = null;
       state.velLon = 0;
       state.velLat = 0;
@@ -8205,6 +8276,7 @@
 
     globeContainer.addEventListener('wheel', e => {
       e.preventDefault();
+      state.userMovedCam = true;
       state.flyTarget = null;
       const factor = e.deltaY > 0 ? 1.11 : 1 / 1.11;
       const altitude = state.camDist - GLOBE_RADIUS;
@@ -8214,6 +8286,7 @@
 
     globeContainer.addEventListener('touchstart', e => {
       state.lastTouchTime = performance.now();
+      state.userMovedCam = true;
       state.touchDismissedOverlay = false;
       if (state.mobileSheet || state.mobileSearchOpen) {
         closeMobileSheets();
@@ -9080,17 +9153,28 @@
     });
 
     function resizeViewport() {
-      const w = window.innerWidth;
-      const h = window.innerHeight;
+      const rect = globeContainer.getBoundingClientRect();
+      const w = Math.max(1, Math.round(rect.width || document.documentElement.clientWidth || window.innerWidth));
+      const h = Math.max(1, Math.round(rect.height || document.documentElement.clientHeight || window.innerHeight));
+      const wasPortrait = state.viewH > state.viewW;
+      const isPortrait = h > w;
+      state.viewW = w;
+      state.viewH = h;
+
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(w, h, false);
 
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       overlayCanvas.width = Math.floor(w * dpr);
       overlayCanvas.height = Math.floor(h * dpr);
       octx.setTransform(dpr, 0, 0, dpr, 0, 0);
       syncMobileLayout();
+
+      if (!state.userMovedCam && state.phase === 'selecting' && wasPortrait !== isPortrait) {
+        resetCamera();
+      }
     }
 
     let simTimer = null;
@@ -9100,6 +9184,10 @@
     }
 
     window.addEventListener('resize', resizeViewport);
+    window.addEventListener('orientationchange', () => setTimeout(resizeViewport, 120));
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', resizeViewport);
+    }
     window.onload = function () {
       resizeViewport();
       restartSimInterval();
