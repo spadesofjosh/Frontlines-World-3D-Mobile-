@@ -36,6 +36,11 @@
       color-scheme: dark;
     }
 
+        html {
+      background-color: #02040a;
+      color-scheme: dark;
+    }
+
     html, body {
       margin: 0;
       padding: 0;
@@ -48,6 +53,31 @@
       font-family: var(--font-sans);
       touch-action: none;
     }
+
+    @media (display-mode: standalone) {
+      html, body, #globeContainer, #overlayCanvas {
+        min-height: 100lvh;
+      }
+    }
+
+    @media (max-width: 820px) {
+      body::before {
+        content: '';
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: max(8px, env(safe-area-inset-top));
+        background-color: #02040a;
+        z-index: 30;
+        pointer-events: none;
+      }
+
+      body.mobile-ui #topCommandBar {
+        top: calc(max(8px, env(safe-area-inset-top)) + 4px) !important;
+      }
+    }
+
 
     #iosTopShield {
       display: none;
