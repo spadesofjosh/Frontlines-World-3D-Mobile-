@@ -48,6 +48,7 @@
       inset: 0;
       width: 100%;
       height: 100%;
+      z-index: 1;
       cursor: grab;
       overflow: hidden;
     }
@@ -68,7 +69,7 @@
       width: 100%;
       height: 100%;
       pointer-events: none;
-      z-index: 10;
+      z-index: 5;
     }
 
     /* Glassmorphic HUD panels */
@@ -79,6 +80,22 @@
       border: 1px solid var(--panel-border);
       border-radius: 12px;
       box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+      pointer-events: auto;
+      touch-action: manipulation;
+    }
+
+    #warsMenu,
+    #diplomacyPanel,
+    #activeFrontsPanel,
+    #searchResults,
+    #endStatsPanel {
+      touch-action: pan-y;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    button,
+    input {
+      touch-action: manipulation;
     }
 
     /* Top-left HUD */
@@ -534,6 +551,51 @@
       gap: 8px;
       font-size: 11px;
       color: var(--text-dim);
+    }
+
+    .resume-save-row {
+      margin-top: 9px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .resume-btn {
+      background: rgba(52, 211, 153, 0.22);
+      border: 1px solid rgba(52, 211, 153, 0.55);
+      color: #d1fae5;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 11.5px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .resume-btn:hover {
+      background: rgba(52, 211, 153, 0.36);
+      color: #fff;
+    }
+
+    .resume-clear-btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #94a3b8;
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .resume-clear-btn:hover {
+      background: rgba(244, 63, 94, 0.24);
+      border-color: rgba(244, 63, 94, 0.5);
+      color: #fff;
     }
 
     /* Quick-Find Country Search */
@@ -1379,7 +1441,7 @@
     #selectBanner h2 {
       margin: 0;
       font-size: 13.5px;
-      letter-spacing: 1px;
+      letter-spacing: 0.9px;
       text-transform: uppercase;
       color: #fff;
     }
@@ -1392,79 +1454,84 @@
 
     #toast {
       position: fixed;
-      top: 74px;
+      top: 68px;
       left: 50%;
       transform: translateX(-50%);
       z-index: 35;
-      background: rgba(10, 18, 36, 0.95);
+      background: rgba(11, 18, 36, 0.95);
       border: 1px solid rgba(56, 189, 248, 0.55);
       color: #fff;
-      padding: 8px 16px;
+      padding: 7px 15px;
       border-radius: 99px;
       font-size: 12px;
       font-weight: 600;
-      box-shadow: 0 8px 25px rgba(0, 0, 0, 0.6);
+      box-shadow: 0 8px 25px rgba(0, 0, 0, 0.55);
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.25s ease;
-      text-align: center;
+      white-space: nowrap;
+      max-width: 92vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     #toast.show {
       opacity: 1;
     }
 
-    /* Interactive Reset Confirmation Toast */
     #confirmToast {
       position: fixed;
-      top: 66px;
+      top: 68px;
       left: 50%;
       transform: translateX(-50%);
-      z-index: 45;
+      z-index: 38;
       display: none;
       align-items: center;
       gap: 10px;
-      background: rgba(12, 18, 34, 0.96);
-      border: 1px solid rgba(244, 63, 94, 0.58);
+      background: rgba(12, 18, 34, 0.97);
+      border: 1px solid rgba(244, 63, 94, 0.65);
       color: #fff;
-      padding: 9px 14px;
+      padding: 8px 14px;
       border-radius: 12px;
       font-size: 12px;
       font-weight: 700;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.72);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
     }
 
     .confirm-btn {
-      border: none;
       border-radius: 7px;
       padding: 5px 10px;
       font-size: 11px;
       font-weight: 800;
       cursor: pointer;
+      border: 1px solid transparent;
       transition: all 0.15s ease;
     }
 
     .confirm-btn.yes {
-      background: rgba(244, 63, 94, 0.88);
-      color: #fff;
+      background: rgba(244, 63, 94, 0.28);
+      border-color: rgba(244, 63, 94, 0.65);
+      color: #ffe4e6;
     }
 
     .confirm-btn.yes:hover {
-      background: #f43f5e;
+      background: rgba(244, 63, 94, 0.5);
+      color: #fff;
     }
 
     .confirm-btn.no {
-      background: rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.2);
       color: #cbd5e1;
     }
 
     .confirm-btn.no:hover {
-      background: rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.18);
       color: #fff;
     }
 
-    /* Loading & End Overlays */
-    #loadingOverlay, #endOverlay {
+    /* Loading Overlay */
+    #loadingOverlay {
       position: fixed;
       inset: 0;
       z-index: 50;
@@ -1476,10 +1543,6 @@
       flex-direction: column;
       text-align: center;
       padding: 24px;
-    }
-
-    #endOverlay {
-      display: none;
     }
 
     .spinner {
@@ -1496,41 +1559,129 @@
       to { transform: rotate(360deg); }
     }
 
-    .end-card {
-      padding: 28px 34px;
-      max-width: 430px;
-      width: 100%;
+    /* Non-Blocking Victory / Defeat HUD (keeps 3D globe fully inspectable) */
+    #endBanner {
+      position: fixed;
+      top: max(12px, env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 38;
+      display: none;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 14px;
+      max-width: calc(100vw - 24px);
+      border-color: rgba(56, 189, 248, 0.55);
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.65);
+    }
+
+    .end-banner-text {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
     }
 
     .end-title {
-      font-size: 28px;
+      font-size: 14px;
       font-weight: 900;
-      letter-spacing: 1.5px;
-      margin: 0 0 8px;
+      letter-spacing: 1px;
+      margin: 0;
+      white-space: nowrap;
     }
 
     .end-desc {
       color: var(--text-dim);
-      font-size: 13px;
-      line-height: 1.5;
-      margin-bottom: 20px;
+      font-size: 11px;
+      line-height: 1.3;
+      margin: 2px 0 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 340px;
     }
 
-    .primary-btn {
+    .end-stats-toggle-btn {
+      background: rgba(56, 189, 248, 0.18);
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      color: #e0f2fe;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: all 0.15s ease;
+    }
+
+    .end-stats-toggle-btn:hover {
+      background: rgba(56, 189, 248, 0.34);
+      color: #fff;
+    }
+
+    #endStatsPanel {
+      position: fixed;
+      top: max(68px, calc(env(safe-area-inset-top) + 60px));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 39;
+      display: none;
+      width: min(370px, calc(100vw - 24px));
+      max-height: 62vh;
+      overflow-y: auto;
+      padding: 12px 14px;
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.78);
+    }
+
+    .end-stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+      margin-top: 8px;
+    }
+
+    .end-stat-box {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      padding: 7px 9px;
+    }
+
+    .end-stat-label {
+      font-size: 9.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.65px;
+      color: var(--text-dim);
+    }
+
+    .end-stat-val {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 800;
+      color: #fff;
+      margin-top: 2px;
+    }
+
+    #endNewCampaignBtn {
+      position: fixed;
+      bottom: max(16px, env(safe-area-inset-bottom));
+      right: 16px;
+      z-index: 38;
+      display: none;
       background: linear-gradient(135deg, #0ea5e9, #3b82f6);
-      border: none;
+      border: 1px solid rgba(125, 211, 252, 0.6);
       color: #fff;
       font-weight: 800;
-      letter-spacing: 0.8px;
-      padding: 11px 22px;
+      letter-spacing: 0.6px;
+      padding: 10px 16px;
       border-radius: 10px;
       cursor: pointer;
-      font-size: 13px;
-      box-shadow: 0 6px 20px rgba(14, 165, 233, 0.4);
+      font-size: 12px;
+      box-shadow: 0 8px 24px rgba(14, 165, 233, 0.45);
       transition: transform 0.15s ease;
     }
 
-    .primary-btn:hover {
+    #endNewCampaignBtn:hover {
       transform: translateY(-1px);
     }
 
@@ -1589,28 +1740,27 @@
       left: 56px;
     }
 
-    body.mobile-ui #selectBanner h2 {
-      font-size: 12px;
-      letter-spacing: 0.7px;
-    }
-
-    body.mobile-ui #selectBanner p {
-      font-size: 10px;
-    }
-
-    /* Scaled-down 2-row Top Bar positioned to clear top-left close button cleanly */
-    body.mobile-ui #topCommandBar {
-      top: max(8px, env(safe-area-inset-top));
-      left: 56px;
-      right: 8px;
+    body.mobile-ui #endBanner {
+      left: 10px;
+      right: 10px;
       transform: none;
       max-width: none;
-      width: auto;
-      flex-direction: column;
-      align-items: stretch;
-      gap: 4px;
-      padding: 5px 7px;
-      overflow: visible;
+      justify-content: space-between;
+      padding: 7px 10px;
+      gap: 8px;
+    }
+
+    body.mobile-ui.in-embed #endBanner {
+      left: 56px;
+    }
+
+    body.mobile-ui .end-title {
+      font-size: 12.5px;
+    }
+
+    body.mobile-ui .end-desc {
+      font-size: 10px;
+      max-width: 195px;
     }
 
     body.mobile-ui .top-bar-row-main {
@@ -1822,6 +1972,10 @@
         <button class="mode-btn" data-diplo-mode="alliances">2026 Alliances</button>
       </div>
     </div>
+    <div id="resumeSaveRow" class="resume-save-row">
+      <button class="resume-btn" id="btnResumeSave">▶ Resume Saved Campaign</button>
+      <button class="resume-clear-btn" id="btnClearSave" title="Delete saved campaign">✕</button>
+    </div>
   </div>
 
   <!-- Phase 4 Polished Top Command Bar (shown during gameplay) -->
@@ -2004,6 +2158,8 @@
     <div class="ctrl-divider"></div>
     <div class="ctrl-group">
       <button class="btn-pill active" id="btnSfx">SFX: ON</button>
+      <button class="btn-pill" id="btnDisplayMode" title="Toggle Map Display Mode: Political / Alliances">🗺 Political</button>
+      <button class="btn-pill" id="btnSaveGame" title="Save Campaign to Browser Storage">💾 Save</button>
       <button class="btn-pill" id="btnResetCam" title="Reset Globe View (R)">⌖</button>
     </div>
   </div>
@@ -2066,9 +2222,11 @@
     </div>
     <div class="mobile-game-grid">
       <button class="mobile-game-btn active" id="mBtnSfx">🔊 SFX: ON</button>
+      <button class="mobile-game-btn" id="mBtnSave">💾 Save Game</button>
       <button class="mobile-game-btn" id="mBtnResetCam">⌖ Center Globe</button>
       <button class="mobile-game-btn" id="mBtnSearchFromGame">🔍 Find Nation</button>
-      <button class="mobile-game-btn danger" id="mBtnReset">↻ Reset Game</button>
+      <button class="mobile-game-btn" id="mBtnDisplayMode" style="grid-column: 1 / -1;">🗺 Display: Political</button>
+      <button class="mobile-game-btn danger" id="mBtnReset" style="grid-column: 1 / -1;">↻ Reset Game</button>
     </div>
   </div>
 
@@ -2078,7 +2236,7 @@
       <span id="mobileActionLabel">⚔ Action</span>
       <span class="mobile-dock-badge" id="mobileActionBadge">40%</span>
     </button>
-    <button class="mobile-dock-btn" id="btnMobileSearch" style="display:none;">
+    <button class="mobile-dock-btn" id="btnMobileSearch">
       <span>🔍 Find Nation</span>
     </button>
     <button class="mobile-dock-btn" id="btnMobileGame">
@@ -2087,14 +2245,26 @@
     </button>
   </div>
 
-  <!-- Victory / Defeat Overlay -->
-  <div id="endOverlay">
-    <div class="hud-panel end-card">
-      <h1 id="endTitle" class="end-title">VICTORY</h1>
+  <!-- Non-Blocking Victory / Defeat Banner, Toggleable Stats Card & Bottom-Right New Campaign Button -->
+  <div id="endBanner" class="hud-panel">
+    <div class="end-banner-text">
+      <h1 id="endTitle" class="end-title">WORLD DOMINATION</h1>
       <p id="endDesc" class="end-desc">You have united Earth under your banner.</p>
-      <button class="primary-btn" id="btnPlayAgain">PLAY NEW WORLD CAMPAIGN</button>
     </div>
+    <button class="end-stats-toggle-btn" id="btnToggleEndStats">📊 Show Stats</button>
   </div>
+
+  <div id="endStatsPanel" class="hud-panel">
+    <div class="diplo-header" style="margin-bottom:4px; padding-bottom:6px;">
+      <div class="diplo-title">
+        <span>📊 Campaign Statistics</span>
+      </div>
+      <button class="diplo-close" id="btnHideEndStats" title="Hide Stats">✕</button>
+    </div>
+    <div id="endStatsGrid" class="end-stats-grid"></div>
+  </div>
+
+  <button id="endNewCampaignBtn">↻ New Campaign</button>
 
   <script>
     // =========================================================================
@@ -2106,6 +2276,7 @@
     const WATER_ID = 65535;
     const ICE_ID = 65534; // Antarctica visual ice cap (non-playable)
     const GLOBE_RADIUS = 10;
+    const SAVE_KEY = 'frontlines_world_3d_save_v1';
 
     const SIM_CONFIG = {
       baseTickMs: 130,
@@ -2160,7 +2331,8 @@
         id: 0,
         name: 'NATO',
         short: 'NATO',
-        color: '#38bdf8',
+        color: '#2b82f6',
+        rgb: [43, 130, 246],
         members: [
           'United States', 'Canada', 'United Kingdom', 'France', 'Germany', 'Italy', 'Spain', 'Poland',
           'Netherlands', 'Belgium', 'Portugal', 'Norway', 'Denmark', 'Iceland', 'Greece', 'Turkey',
@@ -2172,7 +2344,8 @@
         id: 1,
         name: 'CSTO',
         short: 'CSTO',
-        color: '#ef4444',
+        color: '#dc2626',
+        rgb: [220, 38, 38],
         members: ['Russia', 'Belarus', 'Kazakhstan', 'Kyrgyzstan', 'Tajikistan']
       },
       {
@@ -2180,6 +2353,7 @@
         name: 'Rio Pact (TIAR)',
         short: 'RIO PACT',
         color: '#10b981',
+        rgb: [16, 185, 129],
         members: [
           'Brazil', 'Argentina', 'Chile', 'Colombia', 'Peru', 'Uruguay', 'Paraguay', 'Ecuador',
           'Panama', 'Costa Rica', 'Guatemala', 'Honduras', 'El Salvador', 'Dominican Rep.',
@@ -2191,6 +2365,7 @@
         name: 'Mecca Defense Alliance',
         short: 'MECCA',
         color: '#22c55e',
+        rgb: [34, 197, 94],
         members: [
           'Saudi Arabia', 'Pakistan', 'Egypt', 'Jordan', 'United Arab Emirates', 'Qatar', 'Kuwait',
           'Bahrain', 'Oman', 'Morocco', 'Tunisia', 'Libya', 'Sudan', 'Yemen', 'Somalia',
@@ -2202,6 +2377,7 @@
         name: 'ECOWAS',
         short: 'ECOWAS',
         color: '#f59e0b',
+        rgb: [245, 158, 11],
         members: [
           'Nigeria', 'Ghana', 'Senegal', "Côte d'Ivoire", 'Benin', 'Togo', 'Sierra Leone',
           'Liberia', 'Guinea', 'Guinea-Bissau', 'Gambia', 'Cabo Verde', 'Mali', 'Burkina Faso', 'Niger'
@@ -2211,21 +2387,24 @@
         id: 5,
         name: 'Indo-Pacific Defense Pact',
         short: 'PACIFIC',
-        color: '#818cf8',
+        color: '#06b6d4',
+        rgb: [6, 182, 212],
         members: ['Australia', 'New Zealand', 'Japan', 'South Korea', 'Philippines', 'Taiwan', 'Singapore']
       },
       {
         id: 6,
         name: 'Eurasian Security Pact (SCO)',
         short: 'EURASIA',
-        color: '#fb7185',
+        color: '#ea580c',
+        rgb: [234, 88, 12],
         members: ['China', 'North Korea', 'Iran', 'Myanmar', 'Cambodia', 'Laos', 'Uzbekistan', 'Turkmenistan']
       },
       {
         id: 7,
         name: 'African Defense Union',
         short: 'AU-DEF',
-        color: '#c084fc',
+        color: '#84cc16',
+        rgb: [132, 204, 22],
         members: [
           'South Africa', 'Kenya', 'Ethiopia', 'Tanzania', 'Uganda', 'Rwanda', 'Angola',
           'Namibia', 'Botswana', 'Zambia', 'Zimbabwe', 'Mozambique', 'Madagascar', 'DR Congo'
@@ -2894,8 +3073,17 @@
       viewH: window.innerHeight,
       userMovedCam: false,
       frontierCache: null,
+      homeFrontierCache: null,
+      hudPointerDown: false,
+      _lastWarsHtml: '',
+      _lastLbHtml: '',
+      _lastFrontsHtml: '',
+      _lastDiploHtml: '',
+      stats: null,
       // Phase 3 Diplomacy State
       diplomacyMode: 'sandbox', // 'sandbox' | 'alliances'
+      displayMode: 'political', // 'political' | 'alliances'
+      allianceOverlayCache: null,
       selectedDiploId: -1,
       alliances: new Set(),     // Pair keys "minId:maxId"
       truces: new Map(),        // Pair key -> remaining ticks
@@ -3456,6 +3644,12 @@
       state.paused = false;
       state.phase = 'selecting';
       state.frontierCache = null;
+      state.homeFrontierCache = null;
+      state._lastWarsHtml = '';
+      state._lastLbHtml = '';
+      state._lastFrontsHtml = '';
+      state._lastDiploHtml = '';
+      state.stats = createFreshStats();
       state.hoverPreview = null;
       state.missilePreview = null;
       state.warsMenuOpen = false;
@@ -3507,6 +3701,7 @@
           missilesFired: 0,
           blocId: -1,
           overlordId: -1,
+          allianceFounderId: -1,
           threat: 0,
           capitalCaptured: false,
           alive: false
@@ -3542,7 +3737,11 @@
       document.getElementById('btnWarsMenu').classList.remove('active');
       document.getElementById('playerStatsCard').style.display = 'none';
       document.getElementById('buildBar').style.display = 'none';
-      document.getElementById('endOverlay').style.display = 'none';
+      document.getElementById('endBanner').style.display = 'none';
+      document.getElementById('endStatsPanel').style.display = 'none';
+      document.getElementById('endNewCampaignBtn').style.display = 'none';
+      document.getElementById('bottomControls').style.display = '';
+      document.getElementById('mobileDock').style.display = '';
       document.getElementById('eventFeed').innerHTML = '';
       document.getElementById('btnPause').textContent = '❚❚';
       document.getElementById('btnPause').classList.remove('active');
@@ -3551,7 +3750,335 @@
       closeMobileSheets();
       toggleMobileSearch(false);
       syncMobileLayout();
+      refreshResumeBanner();
       updateHUD();
+    }
+
+    function createFreshStats() {
+      return {
+        startingNation: '',
+        playSeconds: 0,
+        nationsAnnexed: 0,
+        vassalsCreated: 0,
+        vassalsIntegrated: 0,
+        citiesBuilt: 0,
+        fortsBuilt: 0,
+        portsBuilt: 0,
+        missilesLaunched: 0,
+        structuresDestroyed: 0,
+        navalInvasionsLaunched: 0,
+        peaceTreatiesSigned: 0,
+        peakGoldPerSec: 0,
+        peakForces: 0,
+        totalGoldPlundered: 0
+      };
+    }
+
+    function rleEncodeUint16(arr) {
+      const parts = [];
+      let i = 0;
+      const n = arr.length;
+      while (i < n) {
+        const val = arr[i];
+        let run = 1;
+        while (i + run < n && arr[i + run] === val) run++;
+        parts.push(run > 1 ? (val + ':' + run) : String(val));
+        i += run;
+      }
+      return parts.join(',');
+    }
+
+    function rleDecodeUint16(str, outArr) {
+      if (typeof str !== 'string' || !str.length) return false;
+      const tokens = str.split(',');
+      let pos = 0;
+      for (let i = 0; i < tokens.length && pos < outArr.length; i++) {
+        const tok = tokens[i];
+        const colon = tok.indexOf(':');
+        if (colon === -1) {
+          outArr[pos++] = parseInt(tok, 10);
+        } else {
+          const val = parseInt(tok.slice(0, colon), 10);
+          const run = parseInt(tok.slice(colon + 1), 10);
+          const end = Math.min(outArr.length, pos + run);
+          outArr.fill(val, pos, end);
+          pos = end;
+        }
+      }
+      return pos === outArr.length;
+    }
+
+    function saveCampaign(silent = false) {
+      if (state.phase !== 'playing' || state.playerId < 0) return false;
+      const p = state.empires[state.playerId];
+      if (!p || !p.alive) return false;
+      try {
+        const payload = {
+          v: 1,
+          savedAt: Date.now(),
+          playerName: p.name,
+          playerPct: ((p.trueArea / Math.max(1, state.totalTrueArea)) * 100).toFixed(1),
+          diplomacyMode: state.diplomacyMode,
+          playerId: state.playerId,
+          tickCount: state.tickCount,
+          attackRatio: state.attackRatio,
+          speed: state.speed,
+          nextStructId: state.nextStructId,
+          nextOffensiveId: state.nextOffensiveId,
+          cam: { lon: state.camLon, lat: state.camLat, dist: state.camDist },
+          stats: state.stats || createFreshStats(),
+          ownerRle: rleEncodeUint16(state.ownerGrid),
+          ctrlRle: rleEncodeUint16(state.controlGrid),
+          alliances: Array.from(state.alliances),
+          truces: Array.from(state.truces.entries()),
+          empires: state.empires.map(e => ({
+            id: e.id,
+            alive: e.alive,
+            troops: Math.round(e.troops),
+            gold: Math.round(e.gold),
+            powerBase: e.powerBase,
+            capX: e.capX,
+            capY: e.capY,
+            blocId: e.blocId,
+            overlordId: e.overlordId,
+            allianceFounderId: e.allianceFounderId != null ? e.allianceFounderId : -1,
+            threat: Math.round(e.threat * 10) / 10,
+            capitalCaptured: e.capitalCaptured,
+            missilesFired: e.missilesFired || 0,
+            structures: e.structures.map(s => ({ id: s.id, type: s.type, x: s.x, y: s.y, idx: s.idx }))
+          })),
+          offensives: state.offensives.map(o => ({
+            id: o.id,
+            type: o.type || 'invasion',
+            isBeachhead: !!o.isBeachhead,
+            anchorX: o.anchorX != null ? o.anchorX : null,
+            anchorY: o.anchorY != null ? o.anchorY : null,
+            attackerId: o.attackerId,
+            defenderId: o.defenderId,
+            committedTroops: Math.round(o.committedTroops),
+            targetX: o.targetX != null ? o.targetX : null,
+            targetY: o.targetY != null ? o.targetY : null,
+            stalled: !!o.stalled,
+            frontier: Array.from(o.frontier)
+          })),
+          navalInvasions: state.navalInvasions.map(n => ({
+            isLiberation: !!n.isLiberation,
+            attackerId: n.attackerId,
+            defenderId: n.defenderId,
+            troops: Math.round(n.troops),
+            fromX: n.fromX,
+            fromY: n.fromY,
+            toX: n.toX,
+            toY: n.toY,
+            targetIdx: n.targetIdx,
+            progress: n.progress,
+            duration: n.duration
+          }))
+        };
+        localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+        if (!silent) {
+          playSfx('build');
+          showToast(`Campaign saved (${p.name} • ${payload.playerPct}% Earth)!`);
+        }
+        return true;
+      } catch (err) {
+        if (!silent) showToast('Could not save campaign (storage full or restricted).');
+        return false;
+      }
+    }
+
+    function getSavedCampaignMeta() {
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || parsed.v !== 1 || !parsed.ownerRle || !parsed.ctrlRle || parsed.playerId < 0) return null;
+        return parsed;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function clearSavedCampaign(showFeedback = false) {
+      try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+      refreshResumeBanner();
+      if (showFeedback) showToast('Saved campaign cleared.');
+    }
+
+    function refreshResumeBanner() {
+      const row = document.getElementById('resumeSaveRow');
+      const btn = document.getElementById('btnResumeSave');
+      if (!row || !btn) return;
+      const saved = getSavedCampaignMeta();
+      if (!saved || state.phase !== 'selecting') {
+        row.style.display = 'none';
+        return;
+      }
+      const minsAgo = Math.max(0, Math.round((Date.now() - (saved.savedAt || Date.now())) / 60000));
+      const timeTag = minsAgo < 1 ? 'just now' : (minsAgo < 60 ? `${minsAgo}m ago` : `${Math.round(minsAgo / 60)}h ago`);
+      btn.textContent = `▶ Resume ${saved.playerName || 'Campaign'} (${saved.playerPct || '0'}% • ${timeTag})`;
+      row.style.display = 'flex';
+    }
+
+    function loadSavedCampaign() {
+      const saved = getSavedCampaignMeta();
+      if (!saved) {
+        showToast('No saved campaign found.');
+        return false;
+      }
+      const tmpOwner = new Uint16Array(GRID_SIZE);
+      const tmpCtrl = new Uint16Array(GRID_SIZE);
+      if (!rleDecodeUint16(saved.ownerRle, tmpOwner) || !rleDecodeUint16(saved.ctrlRle, tmpCtrl)) {
+        showToast('Saved campaign data is corrupted.');
+        clearSavedCampaign(false);
+        return false;
+      }
+
+      state.ownerGrid.set(tmpOwner);
+      state.controlGrid.set(tmpCtrl);
+      state.diplomacyMode = saved.diplomacyMode === 'alliances' ? 'alliances' : 'sandbox';
+      document.querySelectorAll('[data-diplo-mode]').forEach(b => {
+        b.classList.toggle('active', b.dataset.diploMode === state.diplomacyMode);
+      });
+
+      state.playerId = saved.playerId;
+      state.tickCount = saved.tickCount || 0;
+      state.attackRatio = saved.attackRatio || 0.4;
+      state.speed = saved.speed || 1;
+      state.nextStructId = saved.nextStructId || 0;
+      state.nextOffensiveId = saved.nextOffensiveId || 0;
+      state.paused = false;
+      state.phase = 'playing';
+      state.frontierCache = null;
+      state.homeFrontierCache = null;
+      state._lastWarsHtml = '';
+      state._lastLbHtml = '';
+      state._lastFrontsHtml = '';
+      state._lastDiploHtml = '';
+      state.tradeShips = [];
+      state.missiles = [];
+      state.effects = [];
+      state.stats = Object.assign(createFreshStats(), saved.stats || {});
+
+      state.alliances = new Set(Array.isArray(saved.alliances) ? saved.alliances : []);
+      state.truces = new Map(Array.isArray(saved.truces) ? saved.truces : []);
+
+      // Restore empire attributes & structures
+      const empMap = new Map();
+      for (const se of (saved.empires || [])) empMap.set(se.id, se);
+      for (const emp of state.empires) {
+        const se = empMap.get(emp.id);
+        if (!se) continue;
+        emp.alive = !!se.alive;
+        emp.troops = se.troops || 0;
+        emp.gold = se.gold || 0;
+        emp.powerBase = se.powerBase || emp.powerBase;
+        emp.capX = se.capX != null ? se.capX : emp.capX;
+        emp.capY = se.capY != null ? se.capY : emp.capY;
+        emp.capVec = gridToVec3(emp.capX, emp.capY, GLOBE_RADIUS * 1.004);
+        emp.blocId = se.blocId != null ? se.blocId : -1;
+        emp.overlordId = se.overlordId != null ? se.overlordId : -1;
+        emp.allianceFounderId = se.allianceFounderId != null ? se.allianceFounderId : -1;
+        emp.threat = se.threat || 0;
+        emp.capitalCaptured = !!se.capitalCaptured;
+        emp.missilesFired = se.missilesFired || 0;
+        emp.structures = (se.structures || []).map(s => ({
+          id: s.id,
+          type: s.type,
+          ownerId: emp.id,
+          x: s.x,
+          y: s.y,
+          idx: s.idx,
+          vec: gridToVec3(s.x + 0.5, s.y + 0.5, GLOBE_RADIUS * 1.006),
+          active: true
+        }));
+      }
+
+      rebuildComponents();
+      recomputeStats(true);
+      for (const emp of state.empires) {
+        if (emp.alive) recomputeEmpireStructures(emp);
+      }
+
+      // Restore active offensives
+      state.offensives = (saved.offensives || []).map(o => ({
+        id: o.id,
+        type: o.type || 'invasion',
+        isBeachhead: !!o.isBeachhead,
+        anchorX: o.anchorX != null ? o.anchorX : undefined,
+        anchorY: o.anchorY != null ? o.anchorY : undefined,
+        attackerId: o.attackerId,
+        defenderId: o.defenderId,
+        committedTroops: o.committedTroops || 0,
+        targetX: o.targetX != null ? o.targetX : undefined,
+        targetY: o.targetY != null ? o.targetY : undefined,
+        stalled: !!o.stalled,
+        frontier: new Set(Array.isArray(o.frontier) ? o.frontier : [])
+      }));
+
+      // Restore naval invasions (re-route along real ocean A* mesh; refund if invalid)
+      state.navalInvasions = [];
+      for (const n of (saved.navalInvasions || [])) {
+        const att = state.empires[n.attackerId];
+        const def = state.empires[n.defenderId];
+        if (!att || !def || !att.alive || !def.alive) continue;
+        const bId = getCellSeaBasin(n.targetIdx);
+        const route = bId > 0
+          ? findSeaRoute({ x: n.fromX, y: n.fromY, idx: n.fromY * GRID_W + n.fromX }, { x: n.toX, y: n.toY, idx: n.targetIdx }, bId)
+          : null;
+        if (route) {
+          const rec = createNavalBoatRecord(n.isLiberation, n.attackerId, n.defenderId, n.troops, route);
+          rec.progress = Math.min(rec.duration - 1, n.progress || 0);
+          state.navalInvasions.push(rec);
+        } else {
+          att.troops += (n.troops || 0);
+        }
+      }
+
+      // Sync UI buttons & camera
+      document.querySelectorAll('[data-ratio]').forEach(b => {
+        b.classList.toggle('active', parseFloat(b.dataset.ratio) === state.attackRatio);
+      });
+      document.querySelectorAll('[data-speed]').forEach(b => {
+        b.classList.toggle('active', parseInt(b.dataset.speed, 10) === state.speed);
+      });
+      restartSimInterval();
+
+      if (saved.cam) {
+        state.flyTarget = null;
+        state.camLon = saved.cam.lon;
+        state.camLat = saved.cam.lat;
+        state.camDist = saved.cam.dist;
+        state.userMovedCam = true;
+      } else {
+        flyToCountry(state.playerId, 16.5);
+      }
+
+      document.getElementById('selectBanner').style.display = 'none';
+      document.getElementById('brandCard').style.display = 'none';
+      document.getElementById('playerStatsCard').style.display = 'none';
+      document.getElementById('topLeftHud').classList.add('playing-mode');
+      document.getElementById('topCommandBar').style.display = 'flex';
+      document.getElementById('buildBar').style.display = 'flex';
+      document.getElementById('endBanner').style.display = 'none';
+      document.getElementById('endStatsPanel').style.display = 'none';
+      document.getElementById('endNewCampaignBtn').style.display = 'none';
+      document.getElementById('bottomControls').style.display = '';
+      document.getElementById('mobileDock').style.display = '';
+      document.getElementById('eventFeed').innerHTML = '';
+
+      setBuildMode('attack');
+      toggleMobileSearch(false);
+      syncMobileLayout();
+      computeWarHighlightSets();
+      state.mapDirty = true;
+      updateHUD();
+
+      const p = state.empires[state.playerId];
+      playSfx('liberate');
+      showToast(`Resumed campaign as ${p ? p.name : 'your nation'}!`);
+      addLog(`Resumed saved campaign as ${p ? p.name : 'your nation'}.`, 'annex');
+      return true;
     }
 
     function isCoastalCell(idx) {
@@ -4190,6 +4717,34 @@
       return frontier;
     }
 
+    // Unoccupied cells of defenderId that directly border homeland OWNED & controlled by attackerId or its vassals
+    // (excludes distant naval beachheads so border clicks always attack across your shared border)
+    function componentBordersHomeLand(attackerId, defenderId, compId) {
+      const frontier = new Set();
+      const def = state.empires[defenderId];
+      if (!def) return frontier;
+      for (let i = 0; i < def.ownedCells.length; i++) {
+        const idx = def.ownedCells[i];
+        if (state.controlGrid[idx] !== defenderId) continue;
+        if (compId !== -1 && state.componentGrid[idx] !== compId) continue;
+        const nCount = getNeighbors8(idx, _nbBuf);
+        for (let d = 0; d < nCount; d++) {
+          const nIdx = _nbBuf[d];
+          const nOwn = state.ownerGrid[nIdx];
+          const nCtrl = state.controlGrid[nIdx];
+          if (nOwn === attackerId && nCtrl === attackerId) {
+            frontier.add(idx);
+            break;
+          }
+          if (nOwn < ICE_ID && nCtrl === nOwn && state.empires[nOwn]?.overlordId === attackerId) {
+            frontier.add(idx);
+            break;
+          }
+        }
+      }
+      return frontier;
+    }
+
     function getCachedBorderCells(attackerId, defenderId, compId) {
       const cache = state.frontierCache;
       if (
@@ -4205,6 +4760,42 @@
       const cells = Array.from(set);
       state.frontierCache = { attackerId, defenderId, compId, tick: state.tickCount, cells };
       return cells;
+    }
+
+    function getCachedHomeBorderCells(attackerId, defenderId, compId) {
+      const cache = state.homeFrontierCache;
+      if (
+        cache &&
+        cache.attackerId === attackerId &&
+        cache.defenderId === defenderId &&
+        cache.compId === compId &&
+        Math.abs(state.tickCount - cache.tick) <= 2
+      ) {
+        return cache.cells;
+      }
+      const set = componentBordersHomeLand(attackerId, defenderId, compId);
+      const cells = Array.from(set);
+      state.homeFrontierCache = { attackerId, defenderId, compId, tick: state.tickCount, cells };
+      return cells;
+    }
+
+    function minDistToOffensive(gx, gy, off) {
+      if (!off) return Infinity;
+      let bestSq = Infinity;
+      if (off.frontier && off.frontier.size > 0) {
+        const stride = Math.max(1, Math.floor(off.frontier.size / 48));
+        let k = 0;
+        for (const fIdx of off.frontier) {
+          if (k++ % stride !== 0) continue;
+          const fx = fIdx % GRID_W;
+          const fy = (fIdx - fx) / GRID_W;
+          const dSq = wrapDistSq(fx, fy, gx, gy);
+          if (dSq < bestSq) bestSq = dSq;
+        }
+      } else if (off.anchorX != null) {
+        bestSq = wrapDistSq(off.anchorX, off.anchorY, gx, gy);
+      }
+      return Math.sqrt(bestSq);
     }
 
     function minDistToCells(gx, gy, cells) {
@@ -4358,13 +4949,15 @@
       const idx = gy * GRID_W + gx;
       const compId = state.componentGrid[idx];
 
-      // 1. Clicking your own striped occupied land inside an enemy country always reinforces the ground front
+      // 1. Clicking your own striped occupied land inside an enemy country always reinforces the nearest front/beachhead
       if (state.controlGrid[idx] === attackerId) {
         return { mode: 'reinforce', beach: null, compId };
       }
 
+      const homeBorderCells = getCachedHomeBorderCells(attackerId, defenderId, compId);
       const borderCells = getCachedBorderCells(attackerId, defenderId, compId);
       const hasLandBorder = borderCells.length > 0;
+      const hasHomeBorder = homeBorderCells.length > 0;
       const alreadyInvading = hasActiveInvasion(attackerId, defenderId);
       const attBasins = getAttackerSeaBasins(attackerId);
 
@@ -4392,6 +4985,30 @@
             return { mode: 'naval_flank', beach, compId };
           }
         }
+      }
+
+      // 4. Shared homeland/vassal border exists on this landmass:
+      //    Always open or reinforce the border front when clicking near your border (never dump into a distant naval landing!)
+      if (hasHomeBorder) {
+        const distHome = minDistToCells(gx, gy, homeBorderCells);
+        let distNearestBeachhead = Infinity;
+        for (const o of state.offensives) {
+          if (o.type !== 'liberation' && o.isBeachhead && o.attackerId === attackerId && o.defenderId === defenderId) {
+            const d = minDistToOffensive(gx, gy, o);
+            if (d < distNearestBeachhead) distNearestBeachhead = d;
+          }
+        }
+        const hasMainFront = state.offensives.some(
+          o => o.type !== 'liberation' && !o.isBeachhead && o.attackerId === attackerId && o.defenderId === defenderId
+        );
+        if (distNearestBeachhead === Infinity || distHome <= 22 || distHome <= distNearestBeachhead * 1.15) {
+          return {
+            mode: hasMainFront ? 'reinforce_home' : 'land_home',
+            beach: null,
+            compId
+          };
+        }
+        return { mode: 'reinforce', beach: null, compId };
       }
 
       return {
@@ -4531,6 +5148,11 @@
       spawnEffect('shockwave', struct.x, struct.y, STRUCT_DEFS[type].color, type === 'fort' ? 34 : 22);
 
       if (empId === state.playerId) {
+        if (state.stats) {
+          if (type === 'city') state.stats.citiesBuilt++;
+          else if (type === 'fort') state.stats.fortsBuilt++;
+          else if (type === 'port') state.stats.portsBuilt++;
+        }
         playSfx('build');
         showToast(`Built ${STRUCT_DEFS[type].name} (-${evalRes.cost}G)`);
         updateHUD();
@@ -4874,6 +5496,7 @@
 
       spawnEffect('shockwave', fromX, fromY, '#fb7185', 24);
       if (attackerId === state.playerId) {
+        if (state.stats) state.stats.missilesLaunched++;
         playSfx('missile');
         showToast(`Ballistic Missile launched at ${def.name} (-${evalRes.cost}G • Next: ${getMissileCost(att)}G)`);
         addLog(`Missile launched at ${def.name} (-${evalRes.cost}G)!`, 'warn');
@@ -4906,7 +5529,12 @@
         }
       }
       const totalDestroyed = destroyedCities + destroyedForts + destroyedPorts;
-      if (totalDestroyed > 0) recomputeEmpireStructures(def);
+      if (totalDestroyed > 0) {
+        recomputeEmpireStructures(def);
+        if (m.attackerId === state.playerId && state.stats) {
+          state.stats.structuresDestroyed += totalDestroyed;
+        }
+      }
 
       // Heavy troop devastation + damage nearby enemy offensive stacks
       const troopLoss = Math.min(14000, Math.round(def.troops * 0.22 + 1200));
@@ -5028,20 +5656,20 @@
       const ov = state.empires[overlordId];
       const tg = state.empires[targetId];
       if (!ov || !tg || !ov.alive || !tg.alive) return 0;
-      if (tg.overlordId >= 0 || ov.overlordId === targetId || areAtWar(overlordId, targetId)) return 0;
+      if (tg.overlordId >= 0 || ov.overlordId === targetId || areAtWar(overlordId, targetId) || areAllied(overlordId, targetId)) return 0;
 
       const forceRatio = (ov.troops + ov.maxTroops * 0.5) / Math.max(800, tg.troops + tg.maxTroops * 0.5);
-      if (forceRatio < 1.35) return 0.05;
+      if (forceRatio < 2.2) return 0.03;
 
-      let chance = 0.14 + Math.min(0.55, (forceRatio - 1.35) * 0.24);
-      if (areAllied(overlordId, targetId)) chance += 0.18;
+      let chance = 0.06 + Math.min(0.32, (forceRatio - 2.2) * 0.09);
       const dist = Math.sqrt(wrapDistSq(ov.capX, ov.capY, tg.capX, tg.capY));
-      if (dist < 200) chance += 0.14;
-      else if (dist > 450) chance -= 0.14;
-      if (tg.blocId >= 0 && tg.blocId !== ov.blocId) chance -= 0.16;
+      if (dist < 160) chance += 0.07;
+      else if (dist > 360) chance -= 0.12;
+      if (tg.blocId >= 0 || getAlliesOf(targetId).length > 0) chance -= 0.14;
+      if (tg.powerBase >= 80) chance -= 0.10;
       if (getVassalsOf(targetId).length > 0) chance -= 0.20;
 
-      return Math.max(0.05, Math.min(0.95, chance));
+      return Math.max(0.02, Math.min(0.48, chance));
     }
 
     // Subjugate `vassalId` under `overlordId`: cleans war state, aligns color/diplomacy, & establishes tribute
@@ -5051,33 +5679,45 @@
       if (!ov || !v || !ov.alive || !v.alive || overlordId === vassalId) return false;
       if (ov.overlordId === vassalId) return false;
 
-      // Return committed troops & cancel active offensives/boats/missiles between overlord and new vassal
+      // Include overlord AND all existing vassals of overlord so newly subjugated nations
+      // immediately stop fighting any of your vassals and evacuate their occupied land!
+      const friendlyIds = new Set([overlordId]);
+      for (const sibling of getVassalsOf(overlordId)) {
+        if (sibling.id !== vassalId) friendlyIds.add(sibling.id);
+      }
+
+      // Return committed troops & cancel ALL active offensives/boats/missiles between new vassal and overlord+vassals
       for (let i = state.offensives.length - 1; i >= 0; i--) {
         const o = state.offensives[i];
-        if ((o.attackerId === overlordId && o.defenderId === vassalId) || (o.attackerId === vassalId && o.defenderId === overlordId)) {
+        if ((friendlyIds.has(o.attackerId) && o.defenderId === vassalId) || (o.attackerId === vassalId && friendlyIds.has(o.defenderId))) {
           state.empires[o.attackerId].troops += Math.round(o.committedTroops * 0.8);
           state.offensives.splice(i, 1);
         }
       }
       for (let i = state.navalInvasions.length - 1; i >= 0; i--) {
         const n = state.navalInvasions[i];
-        if ((n.attackerId === overlordId && n.defenderId === vassalId) || (n.attackerId === vassalId && n.defenderId === overlordId)) {
+        if ((friendlyIds.has(n.attackerId) && n.defenderId === vassalId) || (n.attackerId === vassalId && friendlyIds.has(n.defenderId))) {
           state.empires[n.attackerId].troops += Math.round(n.troops * 0.85);
           state.navalInvasions.splice(i, 1);
         }
       }
       state.missiles = state.missiles.filter(
-        m => !((m.attackerId === overlordId && m.defenderId === vassalId) || (m.attackerId === vassalId && m.defenderId === overlordId))
+        m => !((friendlyIds.has(m.attackerId) && m.defenderId === vassalId) || (m.attackerId === vassalId && friendlyIds.has(m.defenderId)))
       );
 
-      // Restore any cells occupied between overlord and vassal so the vassal keeps clean intact borders
+      // Restore any cells occupied between the new vassal and overlord / overlord's existing vassals
       for (let i = 0; i < v.ownedCells.length; i++) {
         const idx = v.ownedCells[i];
-        if (state.controlGrid[idx] === overlordId) state.controlGrid[idx] = vassalId;
+        if (friendlyIds.has(state.controlGrid[idx])) state.controlGrid[idx] = vassalId;
       }
-      for (let i = 0; i < ov.ownedCells.length; i++) {
-        const idx = ov.ownedCells[i];
-        if (state.controlGrid[idx] === vassalId) state.controlGrid[idx] = overlordId;
+      for (const fId of friendlyIds) {
+        const fEmp = state.empires[fId];
+        if (!fEmp || !fEmp.alive) continue;
+        for (let i = 0; i < fEmp.ownedCells.length; i++) {
+          const idx = fEmp.ownedCells[i];
+          if (state.controlGrid[idx] === vassalId) state.controlGrid[idx] = fId;
+        }
+        fEmp.capitalCaptured = (state.controlGrid[fEmp.capY * GRID_W + fEmp.capX] !== fId);
       }
 
       // Free any former vassals of the newly subjugated nation & sever its old alliances/bloc
@@ -5089,12 +5729,12 @@
       }
       v.blocId = -1;
       v.overlordId = overlordId;
+      v.allianceFounderId = -1;
       v.capitalCaptured = (state.controlGrid[v.capY * GRID_W + v.capX] !== vassalId);
 
       // Bind vassal in exclusive alliance with overlord & overlord's other vassals
-      state.alliances.add(pairKey(overlordId, vassalId));
-      for (const sibling of getVassalsOf(overlordId)) {
-        if (sibling.id !== vassalId) state.alliances.add(pairKey(sibling.id, vassalId));
+      for (const fId of friendlyIds) {
+        state.alliances.add(pairKey(fId, vassalId));
       }
 
       if (fromWar) {
@@ -5102,14 +5742,19 @@
       }
 
       recomputeStats(false);
-      recomputeEmpireStructures(ov);
+      for (const fId of friendlyIds) {
+        const fEmp = state.empires[fId];
+        if (fEmp && fEmp.alive) recomputeEmpireStructures(fEmp);
+      }
       recomputeEmpireStructures(v);
       state.frontierCache = null;
+      state.homeFrontierCache = null;
       computeWarHighlightSets();
       state.mapDirty = true;
 
       spawnEffect('shockwave', v.capX, v.capY, ov.color, 52);
       if (overlordId === state.playerId) {
+        if (state.stats) state.stats.vassalsCreated++;
         playSfx('liberate');
         showToast(`♛ ${v.name} is now your Vassal! (30% Gold tribute • Attack out of their borders)`);
       }
@@ -5120,12 +5765,149 @@
       return true;
     }
 
+    function getIntegrateVassalCost(vassal) {
+      if (!vassal) return 99999;
+      const raw = 2200 + vassal.powerBase * 18 + vassal.trueArea * 1.8;
+      return Math.max(2500, Math.min(14000, Math.round(raw / 100) * 100));
+    }
+
+    function integrateVassal(overlordId, vassalId) {
+      if (!isVassalOf(vassalId, overlordId)) return false;
+      const ov = state.empires[overlordId];
+      const v = state.empires[vassalId];
+      if (!ov || !v || !ov.alive || !v.alive) return false;
+
+      const cost = getIntegrateVassalCost(v);
+      if (ov.gold < cost) {
+        if (overlordId === state.playerId) showToast(`Need ${cost}G to annex ${v.name}!`);
+        return false;
+      }
+
+      ov.gold -= cost;
+
+      // 75% chance of peaceful annexation; 25% chance the vassal rejects it, revolts & declares war!
+      if (Math.random() >= 0.75) {
+        v.overlordId = -1;
+        state.alliances.delete(pairKey(overlordId, vassalId));
+        state.truces.delete(pairKey(overlordId, vassalId));
+        for (const sib of getVassalsOf(overlordId)) {
+          state.alliances.delete(pairKey(sib.id, vassalId));
+          state.truces.delete(pairKey(sib.id, vassalId));
+        }
+
+        // Patriotic revolt rally and immediate war declaration against former overlord
+        v.troops = Math.max(v.troops, Math.round(v.maxTroops * 0.5));
+        state.frontierCache = null;
+        state.homeFrontierCache = null;
+        computeWarHighlightSets();
+        state.mapDirty = true;
+
+        spawnEffect('shockwave', v.capX, v.capY, '#f43f5e', 56);
+        launchAttack(vassalId, overlordId, 0.45, -1, -1, true);
+
+        if (overlordId === state.playerId) {
+          playSfx('capital');
+          showToast(`⚔ REVOLT! ${v.name} rejected annexation, broke free & declared war!`);
+        }
+        addLog(`⚔ REVOLT: ${v.name} rejected annexation by ${ov.name} and declared war!`, 'warn');
+        updateHUD();
+        renderDiplomacyPanel();
+        return false;
+      }
+
+      // Return vassal's committed offensive/naval troops to overlord & cancel vassal's active operations
+      for (const o of state.offensives) {
+        if (o.attackerId === vassalId) ov.troops += Math.round(o.committedTroops * 0.75);
+      }
+      for (const n of state.navalInvasions) {
+        if (n.attackerId === vassalId) ov.troops += Math.round(n.troops * 0.8);
+      }
+      state.offensives = state.offensives.filter(o => o.attackerId !== vassalId && o.defenderId !== vassalId);
+      state.navalInvasions = state.navalInvasions.filter(n => n.attackerId !== vassalId && n.defenderId !== vassalId);
+      state.missiles = state.missiles.filter(m => m.attackerId !== vassalId && m.defenderId !== vassalId);
+
+      // Clean up diplomacy links
+      for (const other of state.empires) {
+        if (other.id !== vassalId) {
+          state.alliances.delete(pairKey(vassalId, other.id));
+          state.truces.delete(pairKey(vassalId, other.id));
+        }
+      }
+
+      // Transfer all vassal territory & occupied enemy territory to overlord
+      for (let i = 0; i < v.ownedCells.length; i++) {
+        const idx = v.ownedCells[i];
+        const prevCtrl = state.controlGrid[idx];
+        state.ownerGrid[idx] = overlordId;
+        state.controlGrid[idx] = (prevCtrl === vassalId || prevCtrl === overlordId) ? overlordId : prevCtrl;
+      }
+      for (const other of state.empires) {
+        if (!other.alive || other.id === vassalId || other.id === overlordId || other.occupiedByEnemy === 0) continue;
+        for (let i = 0; i < other.ownedCells.length; i++) {
+          const idx = other.ownedCells[i];
+          if (state.controlGrid[idx] === vassalId) state.controlGrid[idx] = overlordId;
+        }
+      }
+
+      // Absorb structures, 75% powerBase, 50% treasury & 50% standing army
+      const absorbedStructs = v.structures.length;
+      for (let i = 0; i < v.structures.length; i++) {
+        const s = v.structures[i];
+        s.ownerId = overlordId;
+        s.active = (state.controlGrid[s.idx] === overlordId);
+        ov.structures.push(s);
+      }
+      v.structures = [];
+
+      const inheritedGold = Math.round(v.gold * 0.5);
+      const inheritedTroops = Math.round(v.troops * 0.5);
+      ov.gold += inheritedGold;
+      ov.powerBase += Math.round(v.powerBase * SIM_CONFIG.powerAbsorbRatio);
+
+      v.alive = false;
+      v.overlordId = -1;
+      v.troops = 0;
+      v.gold = 0;
+      v.occupiedByEnemy = 0;
+      v.occupiedTrueArea = 0;
+      v.capitalCaptured = false;
+
+      rebuildComponents();
+      recomputeStats(true);
+      recomputeEmpireStructures(ov);
+      ov.troops = Math.min(ov.maxTroops * 1.15, ov.troops + inheritedTroops);
+      state.frontierCache = null;
+      state.homeFrontierCache = null;
+      closeDiplomacyPanel();
+      computeWarHighlightSets();
+      state.mapDirty = true;
+
+      spawnEffect('shockwave', v.capX, v.capY, ov.color, 64);
+      if (overlordId === state.playerId) {
+        if (state.stats) {
+          state.stats.vassalsIntegrated++;
+          state.stats.nationsAnnexed++;
+        }
+        playSfx('annex');
+        const sMsg = absorbedStructs > 0 ? ` • ${absorbedStructs} structs absorbed` : '';
+        showToast(`👑 Annexed vassal ${v.name}! (+${formatTroops(inheritedTroops)} forces${sMsg})`);
+      }
+      addLog(`👑 ${ov.name} peacefully annexed its vassal ${v.name}!`, 'annex');
+      checkVictoryCondition();
+      updateHUD();
+      return true;
+    }
+
     function proposeVassalization(overlordId, targetId) {
       const ov = state.empires[overlordId];
       const tg = state.empires[targetId];
       if (!ov || !tg || !ov.alive || !tg.alive) return;
       if (tg.overlordId >= 0) {
         if (overlordId === state.playerId) showToast(`${tg.name} is already a vassal!`);
+        return;
+      }
+      if (areAllied(overlordId, targetId)) {
+        if (overlordId === state.playerId) showToast('Cannot peacefully vassalize an Ally!');
         return;
       }
       if (areAtWar(overlordId, targetId)) {
@@ -5159,6 +5941,7 @@
       state.alliances.delete(pairKey(overlordId, vassalId));
       setTruce(overlordId, vassalId, 65);
       state.frontierCache = null;
+      state.homeFrontierCache = null;
       computeWarHighlightSets();
       state.mapDirty = true;
       if (overlordId === state.playerId) {
@@ -5177,6 +5960,18 @@
       if (!empA || !empB || !empA.alive || !empB.alive) return false;
       state.alliances.add(pairKey(a, b));
       state.truces.delete(pairKey(a, b));
+
+      // Track which AI nation founded custom alliances outside default 2026 blocs
+      if (empA.blocId === -1 && empB.blocId === -1) {
+        const existingFounder =
+          (empA.allianceFounderId >= 0 && state.empires[empA.allianceFounderId]?.alive) ? empA.allianceFounderId :
+          (empB.allianceFounderId >= 0 && state.empires[empB.allianceFounderId]?.alive) ? empB.allianceFounderId :
+          a;
+        empA.allianceFounderId = existingFounder;
+        empB.allianceFounderId = existingFounder;
+      }
+
+      if (state.displayMode === 'alliances') state.mapDirty = true;
       if (!silent) {
         if (a === state.playerId || b === state.playerId) {
           playSfx('liberate');
@@ -5199,6 +5994,17 @@
       setTruce(a, b, 65);
       const empA = state.empires[a];
       const empB = state.empires[b];
+      for (const e of [empA, empB]) {
+        if (!e) continue;
+        const remaining = getAlliesOf(e.id).filter(x => x.overlordId !== e.id && e.overlordId !== x.id);
+        if (remaining.length === 0) {
+          e.allianceFounderId = -1;
+        }
+        if (e.blocId >= 0 && !remaining.some(x => x.blocId === e.blocId)) {
+          e.blocId = -1;
+        }
+      }
+      if (state.displayMode === 'alliances') state.mapDirty = true;
       if (empA && empB) {
         if (a === state.playerId || b === state.playerId) {
           playSfx('capital');
@@ -5578,10 +6384,12 @@
 
       setTruce(aId, bId, SIM_CONFIG.truceTicks);
       state.frontierCache = null;
+      state.homeFrontierCache = null;
       state.mapDirty = true;
 
       const label = keepOccupied ? `Border Peace Treaty (${transferredCells} cells ceded)` : 'White Peace Treaty';
       if (aId === state.playerId || bId === state.playerId) {
+        if (state.stats) state.stats.peaceTreatiesSigned++;
         playSfx('liberate');
         const other = aId === state.playerId ? empB : empA;
         showToast(`${label} signed with ${other.name}!`);
@@ -6118,9 +6926,12 @@
 
       const clickedCompId = isPlayerMapClick ? evalAction.compId : -1;
       const wantNaval = isPlayerMapClick && (evalAction.mode === 'naval' || evalAction.mode === 'naval_flank');
+      const forceHomeBorder = isPlayerMapClick && (evalAction.mode === 'land_home' || evalAction.mode === 'reinforce_home');
 
       if (!wantNaval) {
-        const landFrontier = componentBordersAttacker(attackerId, defenderId, clickedCompId);
+        const landFrontier = forceHomeBorder
+          ? componentBordersHomeLand(attackerId, defenderId, clickedCompId)
+          : componentBordersAttacker(attackerId, defenderId, clickedCompId);
         if (landFrontier && landFrontier.size > 0) {
           attacker.troops -= commit;
           const existing = state.offensives.find(
@@ -6132,7 +6943,7 @@
             existing.stalled = false;
             if (attackerId === state.playerId) {
               playSfx('attack');
-              showToast(`Reinforced ${defender.name} front (+${formatTroops(commit)})`);
+              showToast(`Reinforced ${defender.name} border front (+${formatTroops(commit)})`);
             }
           } else {
             state.offensives.push({
@@ -6147,7 +6958,7 @@
             });
             if (attackerId === state.playerId) {
               playSfx('attack');
-              showToast(`Frontline opened against ${defender.name} (${formatTroops(commit)})`);
+              showToast(`Border frontline opened against ${defender.name} (${formatTroops(commit)})`);
             }
             if (!wasAtWar && !skipMutualDefense) triggerMutualDefense(attackerId, defenderId);
           }
@@ -6179,6 +6990,7 @@
       state.navalInvasions.push(createNavalBoatRecord(false, attackerId, defenderId, commit, route));
       if (!wasAtWar && !skipMutualDefense) triggerMutualDefense(attackerId, defenderId);
       if (attackerId === state.playerId) {
+        if (state.stats) state.stats.navalInvasionsLaunched++;
         playSfx('naval');
         const flankTag = (evalAction && evalAction.mode === 'naval_flank') ? 'Coastal flank boat' : 'Naval invasion boat';
         showToast(`${flankTag} sailing to ${defender.name} (${formatTroops(commit)})`);
@@ -6335,6 +7147,7 @@
       const momentumBoost = Math.round(Math.min(win.maxTroops * 0.16, 1500 + def.trueArea * 2.2 + def.powerBase * 7));
       win.troops = Math.min(win.maxTroops * 1.15, win.troops + momentumBoost);
       state.frontierCache = null;
+      state.homeFrontierCache = null;
       state.mapDirty = true;
 
       spawnEffect('shockwave', def.capX, def.capY, win.color, 68);
@@ -6343,6 +7156,10 @@
       }
 
       if (winnerId === state.playerId) {
+        if (state.stats) {
+          state.stats.nationsAnnexed++;
+          state.stats.totalGoldPlundered += plunderGold;
+        }
         playSfx('annex');
         const structMsg = capturedStructs > 0 ? `, ${capturedStructs} structures captured` : '';
         showToast(`${def.name} annexed! +${plunderGold}G plunder, +${formatTroops(momentumBoost)} rally${structMsg}`);
@@ -6362,6 +7179,19 @@
     function simTick() {
       if (state.phase !== 'playing' || state.paused) return;
       state.tickCount++;
+
+      // Track active campaign stats & periodic Auto-Save
+      if (state.stats && state.playerId >= 0 && state.empires[state.playerId]?.alive) {
+        const tickSec = Math.max(35, Math.round(SIM_CONFIG.baseTickMs / state.speed)) / 1000;
+        state.stats.playSeconds += tickSec;
+        const p = state.empires[state.playerId];
+        if (p.troops > state.stats.peakForces) state.stats.peakForces = Math.round(p.troops);
+        const gps = p.goldPerTick / tickSec;
+        if (gps > state.stats.peakGoldPerSec) state.stats.peakGoldPerSec = gps;
+      }
+      if (state.tickCount % 150 === 0) {
+        saveCampaign(true);
+      }
 
       // Tick down active peace truces & gradually decay global threat
       if (state.truces.size > 0) {
@@ -6446,6 +7276,11 @@
         const att = state.empires[nav.attackerId];
         const def = state.empires[nav.defenderId];
         if (!att || !def || !att.alive || !def.alive) {
+          state.navalInvasions.splice(i, 1);
+          continue;
+        }
+        if (areAllied(nav.attackerId, nav.defenderId)) {
+          att.troops += Math.round(nav.troops * 0.85);
           state.navalInvasions.splice(i, 1);
           continue;
         }
@@ -6647,6 +7482,12 @@
         const att = state.empires[off.attackerId];
         const def = state.empires[off.defenderId];
         if (!att || !def || !att.alive || !def.alive) {
+          const idx = state.offensives.indexOf(off);
+          if (idx !== -1) state.offensives.splice(idx, 1);
+          continue;
+        }
+        if (areAllied(off.attackerId, off.defenderId)) {
+          att.troops += Math.round(off.committedTroops * 0.8);
           const idx = state.offensives.indexOf(off);
           if (idx !== -1) state.offensives.splice(idx, 1);
           continue;
@@ -7041,25 +7882,18 @@
         }
       }
 
-      // 5. Global AI Expansion, Liberation & Structure Building
+      // 5. Autonomous AI Actions (Wars, Structures, Diplomacy & Missiles)
       if (state.tickCount % SIM_CONFIG.aiIntervalTicks === 0) {
         for (let a = 0; a < SIM_CONFIG.aiActionsPerTick; a++) {
           runAiStep();
         }
       }
-      if (state.tickCount % 16 === 0) {
-        runAiBuildStep();
-      }
-      if (state.tickCount % 32 === 0) {
-        runAiDiplomacyStep();
-      }
-      if (state.tickCount % 48 === 0) {
-        runAiMissileStep();
-      }
+      if (state.tickCount % 18 === 0) runAiBuildStep();
+      if (state.tickCount % 28 === 0) runAiDiplomacyStep();
+      if (state.tickCount % 34 === 0) runAiMissileStep();
 
-      // 6. Periodic HUD refresh
+      // 6. Periodic HUD & Diplomacy Refresh
       if (state.tickCount % 3 === 0) {
-        computeWarHighlightSets();
         updateHUD();
         if (state.selectedDiploId >= 0) renderDiplomacyPanel();
       }
@@ -7068,7 +7902,7 @@
     function runAiStep() {
       // 1. Prioritize AI Liberation Counter-Offensives
       const occupiedAi = state.empires.filter(
-        e => e.alive && e.id !== state.playerId && e.occupiedByEnemy > 0 && e.troops > Math.max(400, e.maxTroops * 0.16)
+        e => e.alive && e.id !== state.playerId && e.occupiedByEnemy > 0 && e.troops > Math.max(450, e.maxTroops * 0.16)
       );
       if (occupiedAi.length > 0 && Math.random() < 0.65) {
         const defender = occupiedAi[Math.floor(Math.random() * occupiedAi.length)];
@@ -7076,7 +7910,7 @@
         const hasLibBoat = state.navalInvasions.some(n => n.isLiberation && n.attackerId === defender.id);
         if (!alreadyLib && !hasLibBoat) {
           const counts = new Map();
-          const stride = Math.max(1, Math.floor(defender.ownedCells.length / 80));
+          const stride = Math.max(1, Math.floor(defender.ownedCells.length / 180));
           for (let i = 0; i < defender.ownedCells.length; i += stride) {
             const ctrl = state.controlGrid[defender.ownedCells[i]];
             if (ctrl !== defender.id && ctrl < ICE_ID) {
@@ -7097,56 +7931,62 @@
         }
       }
 
-      // 2. Standard AI Expansion
-      const readyAi = state.empires.filter(
-        e => e.alive && e.id !== state.playerId && e.troops > e.maxTroops * 0.64
-      );
-      if (readyAi.length === 0) return;
+      // 2. Standard AI Expansion (respects Alliances, Vassals & Truces)
+      const aliveAi = state.empires.filter(e => e.alive && e.id !== state.playerId && e.troops > e.maxTroops * 0.6);
+      if (aliveAi.length === 0) return;
+      const ai = aliveAi[Math.floor(Math.random() * aliveAi.length)];
+      if (state.offensives.some(o => o.type !== 'liberation' && o.attackerId === ai.id)) return;
 
-      const ai = readyAi[Math.floor(Math.random() * readyAi.length)];
-      if (state.offensives.some(o => o.attackerId === ai.id)) return;
-
-      // Vassals do not start independent wars; they only attack enemies their Overlord is already fighting
-      if (ai.overlordId >= 0) {
+      // Vassals only fight their Overlord's active enemies
+      if (ai.overlordId >= 0 && state.empires[ai.overlordId]?.alive) {
         const ovEnemies = state.empires.filter(
-          e => e.alive && e.id !== ai.id && e.id !== ai.overlordId && areAtWar(ai.overlordId, e.id) && !areAllied(ai.id, e.id)
+          e => e.alive && e.id !== ai.id && e.id !== ai.overlordId &&
+               areAtWar(ai.overlordId, e.id) && !areAllied(ai.id, e.id) && getTruceRemaining(ai.id, e.id) === 0
         );
-        if (ovEnemies.length === 0) return;
-        ovEnemies.sort((a, b) => wrapDistSq(a.capX, a.capY, ai.capX, ai.capY) - wrapDistSq(b.capX, b.capY, ai.capX, ai.capY));
-        launchAttack(ai.id, ovEnemies[0].id, 0.42, -1, -1, true);
+        if (ovEnemies.length > 0) {
+          ovEnemies.sort((a, b) => wrapDistSq(a.capX, a.capY, ai.capX, ai.capY) - wrapDistSq(b.capX, b.capY, ai.capX, ai.capY));
+          launchAttack(ai.id, ovEnemies[0].id, 0.42, -1, -1, true);
+        }
         return;
       }
 
       const neighborSet = new Set();
-      const stride = Math.max(1, Math.floor(ai.ownedCells.length / 180));
+      const stride = Math.max(1, Math.floor(ai.ownedCells.length / 260));
       for (let i = 0; i < ai.ownedCells.length; i += stride) {
         const idx = ai.ownedCells[i];
         const nCount = getNeighbors4(idx, _nbBuf);
         for (let d = 0; d < nCount; d++) {
-          const nOwner = state.ownerGrid[_nbBuf[d]];
-          if (nOwner < ICE_ID && nOwner !== ai.id) neighborSet.add(nOwner);
+          const nOwn = state.ownerGrid[_nbBuf[d]];
+          if (nOwn < ICE_ID && nOwn !== ai.id) neighborSet.add(nOwn);
         }
       }
 
-      let targetId = -1, bestScore = -Infinity;
+      let targetId = -1;
+      let bestScore = -Infinity;
       for (const nId of neighborSet) {
         const target = state.empires[nId];
         if (!target || !target.alive) continue;
         if (areAllied(ai.id, nId) || getTruceRemaining(ai.id, nId) > 0) continue;
-        const score = (ai.troops / Math.max(300, target.troops)) + Math.random() * 0.45;
-        if (score > 1.12 && score > bestScore) {
+        const score = (ai.troops / Math.max(400, target.troops)) + Math.random() * 0.45;
+        if (score > 1.08 && score > bestScore) {
           bestScore = score;
           targetId = nId;
         }
       }
 
+      // Coastal AI fallback: invade nearby weaker coastal nation in a shared sea basin
       if (targetId === -1 && ai.coastalCells.length > 0 && Math.random() < 0.22) {
-        let nearest = -1, minDist = 34000;
+        let nearest = -1, minDist = 280;
         for (const emp of state.empires) {
           if (!emp.alive || emp.id === ai.id || emp.coastalCells.length === 0) continue;
           if (areAllied(ai.id, emp.id) || getTruceRemaining(ai.id, emp.id) > 0) continue;
-          const d = wrapDistSq(emp.capX, emp.capY, ai.capX, ai.capY);
-          if (d < minDist && ai.troops > emp.troops * 1.25) {
+          let sharedBasin = false;
+          for (const b of ai.seaBasins) {
+            if (emp.seaBasins.has(b)) { sharedBasin = true; break; }
+          }
+          if (!sharedBasin) continue;
+          const d = Math.sqrt(wrapDistSq(emp.capX, emp.capY, ai.capX, ai.capY));
+          if (d < minDist && ai.troops > emp.troops * 1.18) {
             minDist = d;
             nearest = emp.id;
           }
@@ -7159,19 +7999,139 @@
       }
     }
 
-    // =========================================================================
-    // 5. FAST TEXTURE BUILDER & 3D + 2D TACTICAL OVERLAY RENDERER
-    // =========================================================================
-
-    function spawnEffect(type, gx, gy, color, maxRadius = 32) {
+    function spawnEffect(type, x, y, color, maxRadius = 30) {
+      if (state.effects.length > 90) state.effects.shift();
       state.effects.push({
         type,
-        vec: gridToVec3(gx, gy, GLOBE_RADIUS * 1.008),
+        vec: gridToVec3(x + 0.5, y + 0.5, GLOBE_RADIUS * 1.007),
         color,
         maxRadius,
         age: 0,
-        duration: type === 'shockwave' ? 0.65 : 0.30
+        duration: type === 'shockwave' ? 0.65 : 0.3
       });
+    }
+
+    // Compute per-empire fill RGB, label hex, and vassal yellow-border flag for Alliance Display Mode
+    function computeAllianceOverlayMap() {
+      const n = state.empires.length;
+      const styles = new Array(n);
+      const neutralRgb = [74, 88, 110];
+      const neutralHex = '#94a3b8';
+
+      // 1. Resolve connected alliance components across independent (non-vassal) living nations
+      const visited = new Uint8Array(n);
+      const nonVassalAllies = new Array(n);
+      for (let i = 0; i < n; i++) {
+        const emp = state.empires[i];
+        if (!emp || !emp.alive || (emp.overlordId >= 0 && state.empires[emp.overlordId]?.alive)) continue;
+        const list = [];
+        for (let j = 0; j < n; j++) {
+          if (i === j) continue;
+          const other = state.empires[j];
+          if (!other || !other.alive || (other.overlordId >= 0 && state.empires[other.overlordId]?.alive)) continue;
+          if (areAllied(i, j)) list.push(j);
+        }
+        nonVassalAllies[i] = list;
+      }
+
+      for (let i = 0; i < n; i++) {
+        const emp = state.empires[i];
+        if (!emp || !emp.alive || visited[i]) continue;
+        if (emp.overlordId >= 0 && state.empires[emp.overlordId]?.alive) continue;
+
+        // BFS connected component of independent allies
+        const comp = [];
+        const q = [i];
+        visited[i] = 1;
+        while (q.length > 0) {
+          const curr = q.shift();
+          comp.push(curr);
+          const adj = nonVassalAllies[curr] || [];
+          for (let k = 0; k < adj.length; k++) {
+            const nxt = adj[k];
+            if (!visited[nxt]) {
+              visited[nxt] = 1;
+              q.push(nxt);
+            }
+          }
+        }
+
+        // Determine unified color for custom alliances in this component
+        const hasPlayer = (state.playerId >= 0 && comp.includes(state.playerId));
+        let compRgb = neutralRgb;
+        let compHex = neutralHex;
+
+        if (comp.length === 1) {
+          if (emp.blocId >= 0 && ALLIANCE_BLOCS_2026[emp.blocId]) {
+            const bloc = ALLIANCE_BLOCS_2026[emp.blocId];
+            compRgb = bloc.rgb;
+            compHex = bloc.color;
+          } else if (hasPlayer || getVassalsOf(emp.id).length > 0) {
+            compRgb = emp.rgb;
+            compHex = emp.color;
+          }
+        } else if (hasPlayer) {
+          const p = state.empires[state.playerId];
+          if (p.blocId >= 0 && ALLIANCE_BLOCS_2026[p.blocId]) {
+            const bloc = ALLIANCE_BLOCS_2026[p.blocId];
+            compRgb = bloc.rgb;
+            compHex = bloc.color;
+          } else {
+            compRgb = p.rgb;
+            compHex = p.color;
+          }
+        } else {
+          // Check if a 2026 default bloc or an AI alliance founder anchors this component
+          let blocObj = null;
+          let founderEmp = null;
+          for (let k = 0; k < comp.length; k++) {
+            const m = state.empires[comp[k]];
+            if (!blocObj && m.blocId >= 0 && ALLIANCE_BLOCS_2026[m.blocId]) {
+              blocObj = ALLIANCE_BLOCS_2026[m.blocId];
+            }
+            if (!founderEmp && m.allianceFounderId >= 0 && comp.includes(m.allianceFounderId)) {
+              founderEmp = state.empires[m.allianceFounderId];
+            }
+          }
+          if (blocObj) {
+            compRgb = blocObj.rgb;
+            compHex = blocObj.color;
+          } else if (founderEmp) {
+            compRgb = founderEmp.rgb;
+            compHex = founderEmp.color;
+          } else {
+            const fallback = state.empires[comp[0]];
+            compRgb = fallback.rgb;
+            compHex = fallback.color;
+          }
+        }
+
+        for (let k = 0; k < comp.length; k++) {
+          const m = state.empires[comp[k]];
+          // Keep each nation's own 2026 default bloc color if it belongs to one
+          if (m.blocId >= 0 && ALLIANCE_BLOCS_2026[m.blocId]) {
+            const bloc = ALLIANCE_BLOCS_2026[m.blocId];
+            styles[m.id] = { rgb: bloc.rgb, hex: bloc.color, isVassal: false };
+          } else {
+            styles[m.id] = { rgb: compRgb, hex: compHex, isVassal: false };
+          }
+        }
+      }
+
+      // 2. Vassals inherit their master nation's alliance overlay color + bright yellow border outline
+      for (let i = 0; i < n; i++) {
+        const emp = state.empires[i];
+        if (!emp || !emp.alive) continue;
+        if (emp.overlordId >= 0 && state.empires[emp.overlordId]?.alive) {
+          const masterStyle = styles[emp.overlordId];
+          const masterEmp = state.empires[emp.overlordId];
+          const rgb = masterStyle ? masterStyle.rgb : masterEmp.rgb;
+          const hex = masterStyle ? masterStyle.hex : masterEmp.color;
+          styles[i] = { rgb, hex, isVassal: true };
+        }
+      }
+
+      return styles;
     }
 
     function rebuildMapTexture() {
@@ -7184,6 +8144,8 @@
       }
 
       const pulse = state.flashPulse; // Smooth 0..1 sine wave for cohesive alliance glow
+      const allianceOverlay = (state.displayMode === 'alliances') ? computeAllianceOverlayMap() : null;
+      state.allianceOverlayCache = allianceOverlay;
 
       for (const emp of state.empires) {
         if (!emp.alive) continue;
@@ -7192,16 +8154,29 @@
         const inRed = state.flashRedSet.has(owner);
         const inBlue = !inRed && state.flashBlueSet.has(owner);
         const flashSet = inRed ? state.flashRedSet : (inBlue ? state.flashBlueSet : null);
-        // Vassals share their Overlord's color while keeping crisp borders intact
-        const colorOwner = (emp.overlordId >= 0 && state.empires[emp.overlordId]?.alive)
-          ? state.empires[emp.overlordId]
-          : emp;
-        const er = colorOwner.rgb[0], eg = colorOwner.rgb[1], eb = colorOwner.rgb[2];
+
+        let er, eg, eb;
+        let isVassalOutline = false;
+        if (allianceOverlay && allianceOverlay[owner]) {
+          const st = allianceOverlay[owner];
+          er = st.rgb[0];
+          eg = st.rgb[1];
+          eb = st.rgb[2];
+          isVassalOutline = st.isVassal;
+        } else {
+          // Political mode: Vassals share their Overlord's color while keeping crisp borders intact
+          const colorOwner = (emp.overlordId >= 0 && state.empires[emp.overlordId]?.alive)
+            ? state.empires[emp.overlordId]
+            : emp;
+          er = colorOwner.rgb[0];
+          eg = colorOwner.rgb[1];
+          eb = colorOwner.rgb[2];
+        }
 
         const borderBoost = isHover ? 1.35 : 1.06;
-        const baseBr = Math.min(255, Math.round(er * borderBoost + 28));
-        const baseBg = Math.min(255, Math.round(eg * borderBoost + 28));
-        const baseBb = Math.min(255, Math.round(eb * borderBoost + 28));
+        const baseBr = isVassalOutline ? (isHover ? 255 : 253) : Math.min(255, Math.round(er * borderBoost + 28));
+        const baseBg = isVassalOutline ? (isHover ? 242 : 224) : Math.min(255, Math.round(eg * borderBoost + 28));
+        const baseBb = isVassalOutline ? (isHover ? 130 : 71) : Math.min(255, Math.round(eb * borderBoost + 28));
         const borderCol = packABGR(baseBr, baseBg, baseBb, 255);
 
         const fillMult = isHover ? 0.46 : 0.31;
@@ -7326,10 +8301,11 @@
           if (ctrl !== owner && ctrl < ICE_ID) {
             if (((x + y) % 6) < 3) {
               const att = state.empires[ctrl];
+              const attRgb = (allianceOverlay && allianceOverlay[ctrl]) ? allianceOverlay[ctrl].rgb : att.rgb;
               buf[idx] = packABGR(
-                Math.min(255, Math.round(att.rgb[0] * 0.72 + 16)),
-                Math.min(255, Math.round(att.rgb[1] * 0.72 + 16)),
-                Math.min(255, Math.round(att.rgb[2] * 0.72 + 16)),
+                Math.min(255, Math.round(attRgb[0] * 0.72 + 16)),
+                Math.min(255, Math.round(attRgb[1] * 0.72 + 16)),
+                Math.min(255, Math.round(attRgb[2] * 0.72 + 16)),
                 255
               );
             } else {
@@ -7911,9 +8887,12 @@
             octx.strokeStyle = 'rgba(3, 6, 15, 0.92)';
 
             const displayName = isPlayer ? 'YOU' : (emp.overlordId >= 0 ? `♛ ${emp.name}` : emp.name);
+            const ovLabel = (state.displayMode === 'alliances' && state.allianceOverlayCache && state.allianceOverlayCache[emp.id])
+              ? state.allianceOverlayCache[emp.id].hex
+              : null;
             const labelColor = isPlayer
               ? '#ffffff'
-              : ((emp.overlordId >= 0 && state.empires[emp.overlordId]?.alive) ? state.empires[emp.overlordId].color : emp.color);
+              : (ovLabel || ((emp.overlordId >= 0 && state.empires[emp.overlordId]?.alive) ? state.empires[emp.overlordId].color : emp.color));
             octx.font = `800 ${fontSize}px Inter, sans-serif`;
             octx.strokeText(displayName, _ptA.x, _ptA.y - 7);
             octx.fillStyle = labelColor;
@@ -7966,8 +8945,15 @@
     // 6. 3D GLOBE INPUT (DRAG ROTATE, ZOOM, BUILD PLACEMENT & SMART CLICK)
     // =========================================================================
 
+    // Verifies pointer/tap truly hit the 3D globe and NOT any overlaid HUD button or panel
+    function isPointOnGlobe(clientX, clientY) {
+      const el = document.elementFromPoint(clientX, clientY);
+      return !!(el && (el === renderer.domElement || el === globeContainer));
+    }
+
     function handleGlobeClick(clientX, clientY) {
       if (state.phase === 'loading') return;
+      if (!isPointOnGlobe(clientX, clientY)) return;
       const pick = pickGlobeGrid(clientX, clientY);
       if (!pick) return;
 
@@ -8002,6 +8988,9 @@
         state.playerId = empId;
         state.phase = 'playing';
         const player = state.empires[empId];
+        state.stats = createFreshStats();
+        state.stats.startingNation = player.name;
+        state.stats.peakForces = Math.round(player.troops);
         document.getElementById('selectBanner').style.display = 'none';
         document.getElementById('brandCard').style.display = 'none';
         document.getElementById('playerStatsCard').style.display = 'none';
@@ -8015,6 +9004,7 @@
         showToast(`Commanding ${player.name} (${player.capitalName})!`);
         addLog(`World campaign started as ${player.name}.`, 'annex');
         updateHUD();
+        saveCampaign(true);
       } else if (state.phase === 'playing') {
         if (empId !== state.playerId) {
           launchAttack(state.playerId, empId, state.attackRatio, gx, gy);
@@ -8029,7 +9019,8 @@
 
     // Mobile two-tap handler: 1st tap selects country / aims preview; 2nd tap executes the action
     function handleTouchTap(clientX, clientY) {
-      if (state.phase === 'loading') return;
+      if (state.phase === 'loading' || state.phase === 'victory' || state.phase === 'defeat') return;
+      if (!isPointOnGlobe(clientX, clientY)) return;
       const pick = pickGlobeGrid(clientX, clientY);
       if (!pick) {
         clearTouchSelection();
@@ -8156,6 +9147,7 @@
     globeContainer.addEventListener('mousedown', e => {
       if (performance.now() - state.lastTouchTime < 700) return;
       if (e.button !== 0) return;
+      if (!isPointOnGlobe(e.clientX, e.clientY)) return;
       state.isDragging = true;
       state.dragMoved = false;
       state.userMovedCam = true;
@@ -8269,7 +9261,7 @@
       if (!state.isDragging) return;
       state.isDragging = false;
       globeContainer.classList.remove('dragging');
-      if (!state.dragMoved && e.target === renderer.domElement) {
+      if (!state.dragMoved && e.target === renderer.domElement && isPointOnGlobe(e.clientX, e.clientY)) {
         handleGlobeClick(e.clientX, e.clientY);
       }
     });
@@ -8286,6 +9278,10 @@
 
     globeContainer.addEventListener('touchstart', e => {
       state.lastTouchTime = performance.now();
+      if (e.touches.length === 1 && !isPointOnGlobe(e.touches[0].clientX, e.touches[0].clientY)) {
+        state.isDragging = false;
+        return;
+      }
       state.userMovedCam = true;
       state.touchDismissedOverlay = false;
       if (state.mobileSheet || state.mobileSearchOpen) {
@@ -8345,7 +9341,10 @@
     globeContainer.addEventListener('touchend', e => {
       state.lastTouchTime = performance.now();
       if (state.isDragging && !state.dragMoved && !state.touchWasPinch && !state.touchDismissedOverlay && e.changedTouches.length === 1) {
-        handleTouchTap(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+        const ct = e.changedTouches[0];
+        if (isPointOnGlobe(ct.clientX, ct.clientY)) {
+          handleTouchTap(ct.clientX, ct.clientY);
+        }
       }
       if (e.touches.length === 0) {
         state.isDragging = false;
@@ -8519,6 +9518,10 @@
           } else if (action.mode === 'naval') {
             hint = `⚓ ${tapVerb} coast for naval invasion (${Math.round(state.attackRatio * 100)}%)`;
             hintClass = 'tt-hint naval';
+          } else if (action.mode === 'land_home') {
+            hint = `⚔ ${tapVerb} to attack across shared border (${Math.round(state.attackRatio * 100)}%)`;
+          } else if (action.mode === 'reinforce_home') {
+            hint = `⚔ ${tapVerb} to reinforce border front (${Math.round(state.attackRatio * 100)}%)`;
           } else if (action.mode === 'reinforce' || action.mode === 'reinforce_land') {
             hint = `⚔ ${tapVerb} to reinforce ground front (${Math.round(state.attackRatio * 100)}%)`;
           } else {
@@ -8633,8 +9636,10 @@
       if (!panel) return;
       if (state.phase !== 'playing' || state.selectedDiploId < 0 || !state.empires[state.selectedDiploId]?.alive) {
         panel.style.display = 'none';
+        state._lastDiploHtml = '';
         return;
       }
+      if (state.hudPointerDown) return;
 
       const emp = state.empires[state.selectedDiploId];
       const p = state.empires[state.playerId];
@@ -8663,6 +9668,7 @@
       let actionsHtml = '';
       if (isYourVassal) {
         const playerAtWar = state.empires.some(e => e.alive && e.id !== state.playerId && e.id !== emp.id && areAtWar(state.playerId, e.id) && !areAllied(emp.id, e.id));
+        const annexCost = getIntegrateVassalCost(emp);
         actionsHtml += `
           <button class="diplo-btn ally-btn" onclick="callAllyToArms(${state.playerId}, ${emp.id})" ${(!playerAtWar || p.gold < SIM_CONFIG.vassalCallCost) ? 'disabled' : ''}>
             <span>📣 Call Vassal to Arms</span>
@@ -8672,6 +9678,10 @@
             <span>📦 Send Aid (+Gold & Troops)</span>
             <span class="build-cost">${SIM_CONFIG.aidGoldCost}G</span>
           </button>
+          <button class="diplo-btn warn-btn" onclick="integrateVassal(${state.playerId}, ${emp.id})" ${p.gold < annexCost ? 'disabled' : ''} title="75% chance to peacefully annex • 25% chance of revolt & war">
+            <span>👑 Annex Vassal (75%)</span>
+            <span class="build-cost">${annexCost}G</span>
+          </button>
           <button class="diplo-btn danger-btn" onclick="releaseVassal(${state.playerId}, ${emp.id})">
             <span>🕊 Release Vassal</span>
             <span>Truce</span>
@@ -8679,7 +9689,6 @@
         `;
       } else if (allied) {
         const playerAtWar = state.empires.some(e => e.alive && e.id !== state.playerId && e.id !== emp.id && areAtWar(state.playerId, e.id) && !areAllied(emp.id, e.id));
-        const vassalChancePct = Math.round(getVassalAcceptChance(state.playerId, emp.id) * 100);
         actionsHtml += `
           <button class="diplo-btn ally-btn" onclick="callAllyToArms(${state.playerId}, ${emp.id})" ${(!playerAtWar || p.gold < SIM_CONFIG.callToArmsCost) ? 'disabled' : ''}>
             <span>📣 Call to Arms</span>
@@ -8689,11 +9698,6 @@
             <span>📦 Send Aid (+Gold & Troops)</span>
             <span class="build-cost">${SIM_CONFIG.aidGoldCost}G</span>
           </button>
-          ${!overlordEmp ? `
-          <button class="diplo-btn warn-btn" onclick="proposeVassalization(${state.playerId}, ${emp.id})" ${p.gold < SIM_CONFIG.vassalProposeCost ? 'disabled' : ''}>
-            <span>♛ Propose Vassal (${vassalChancePct}%)</span>
-            <span class="build-cost">${SIM_CONFIG.vassalProposeCost}G</span>
-          </button>` : ''}
           <button class="diplo-btn danger-btn" onclick="breakAlliance(${state.playerId}, ${emp.id}, ${state.playerId})">
             <span>✕ Dissolve Alliance</span>
             <span>Truce</span>
@@ -8738,9 +9742,8 @@
         `;
       }
 
-      const alliesNames = allies.slice(0, 6).map(a => a.name).join(', ') + (allies.length > 6 ? ` +${allies.length - 6} more` : '');
-
-      panel.innerHTML = `
+      const alliesNames = allies.slice(0, 8).map(a => a.name).join(', ') + (allies.length > 8 ? ` +${allies.length - 8} more` : '');
+      const diploHtml = `
         <div class="diplo-header">
           <div class="diplo-title">
             <span class="lb-swatch" style="background:${emp.color}; box-shadow:0 0 8px ${emp.color};"></span>
@@ -8762,6 +9765,10 @@
           <strong>Allies (${allies.length}):</strong> ${allies.length > 0 ? alliesNames : 'None'}
         </div>
       `;
+      if (diploHtml !== state._lastDiploHtml) {
+        panel.innerHTML = diploHtml;
+        state._lastDiploHtml = diploHtml;
+      }
       panel.style.display = 'block';
     }
 
@@ -8819,10 +9826,9 @@
         warsBadge.className = 'wars-badge' + (warEnemies.length === 0 ? ' peace' : '');
 
         const warsListEl = document.getElementById('warsListRows');
-        if (warEnemies.length === 0) {
-          warsListEl.innerHTML = `<div class="war-empty">At peace — click any rival nation to open a frontline.</div>`;
-        } else {
-          warsListEl.innerHTML = warEnemies.map(enemy => {
+        const nextWarsHtml = warEnemies.length === 0
+          ? `<div class="war-empty">At peace — click any rival nation to open a frontline.</div>`
+          : warEnemies.map(enemy => {
             const youOcc = Math.min(79, Math.floor((getOccupiedAreaBy(p.id, enemy.id) / Math.max(1, enemy.trueArea)) * 100));
             const foeOcc = Math.min(79, Math.floor((getOccupiedAreaBy(enemy.id, p.id) / Math.max(1, p.trueArea)) * 100));
             const barPct = Math.min(100, Math.round((youOcc / 80) * 100));
@@ -8850,6 +9856,9 @@
               </div>
             `;
           }).join('');
+        if (!state.hudPointerDown && nextWarsHtml !== state._lastWarsHtml) {
+          warsListEl.innerHTML = nextWarsHtml;
+          state._lastWarsHtml = nextWarsHtml;
         }
 
         // Update Build Bar & Mobile Action Sheet costs & affordability (including escalating Missile cost)
@@ -8887,7 +9896,7 @@
         const pct = ((emp.trueArea / state.totalTrueArea) * 100).toFixed(1);
         const isP = emp.id === state.playerId;
         return `
-          <div class="lb-row ${isP ? 'is-player' : ''}" onclick="flyToCountry(${emp.id}, 17.5)">
+          <div class="lb-row ${isP ? 'is-player' : ''}" onclick="flyToCountry(${emp.id}, 17.5); if (state.isMobileUI) toggleWarsMenu(false);">
             <div class="lb-left">
               <span class="lb-rank">#${rank}</span>
               <span class="lb-swatch" style="background:${emp.color};"></span>
@@ -8898,20 +9907,27 @@
         `;
       };
 
-      document.getElementById('leaderboardRows').innerHTML =
+      const nextLbHtml =
         topList.map(renderPowerRow).join('') +
         (extraPlayerRow ? `<div class="lb-divider"></div>${renderPowerRow(extraPlayerRow)}` : '');
+      if (!state.hudPointerDown && nextLbHtml !== state._lastLbHtml) {
+        document.getElementById('leaderboardRows').innerHTML = nextLbHtml;
+        state._lastLbHtml = nextLbHtml;
+      }
 
       const container = document.getElementById('activeFrontsPanel');
       if (state.playerId < 0) {
-        container.innerHTML = '';
+        if (state._lastFrontsHtml !== '') {
+          container.innerHTML = '';
+          state._lastFrontsHtml = '';
+        }
         return;
       }
 
       const playerFronts = state.offensives.filter(o => o.attackerId === state.playerId && o.committedTroops >= 6);
       const player = state.empires[state.playerId];
 
-      container.innerHTML = playerFronts.map(off => {
+      const nextFrontsHtml = playerFronts.map(off => {
         const def = state.empires[off.defenderId];
         if (!def) return '';
         const isLib = off.type === 'liberation';
@@ -8945,15 +9961,73 @@
           </div>
         `;
       }).join('');
+      if (!state.hudPointerDown && nextFrontsHtml !== state._lastFrontsHtml) {
+        container.innerHTML = nextFrontsHtml;
+        state._lastFrontsHtml = nextFrontsHtml;
+      }
+    }
+
+    function formatPlayDuration(totalSecs) {
+      const s = Math.max(0, Math.floor(totalSecs));
+      const mins = Math.floor(s / 60);
+      const remS = s % 60;
+      if (mins >= 60) {
+        const hrs = Math.floor(mins / 60);
+        return `${hrs}h ${mins % 60}m`;
+      }
+      return `${mins}m ${String(remS).padStart(2, '0')}s`;
     }
 
     function triggerEndGame(won, desc) {
       state.phase = won ? 'victory' : 'defeat';
+      state.paused = true;
+      clearSavedCampaign(false);
+      clearTouchSelection();
+      closeDiplomacyPanel();
+      toggleWarsMenu(false);
+      closeMobileSheets();
+      toggleMobileSearch(false);
+      hideResetConfirm();
+
+      // Clear gameplay bars so the 3D globe is completely open for admiring your achievements
+      document.getElementById('topCommandBar').style.display = 'none';
+      document.getElementById('buildBar').style.display = 'none';
+      document.getElementById('bottomControls').style.display = 'none';
+      document.getElementById('mobileDock').style.display = 'none';
+      document.getElementById('activeFrontsPanel').innerHTML = '';
+      document.getElementById('eventFeed').innerHTML = '';
+
       const titleEl = document.getElementById('endTitle');
-      titleEl.textContent = won ? 'WORLD DOMINATION' : 'DEFEATED';
+      titleEl.textContent = won ? '🏆 WORLD DOMINATION' : '⚔ DEFEATED';
       titleEl.style.color = won ? '#38bdf8' : '#f43f5e';
       document.getElementById('endDesc').textContent = desc;
-      document.getElementById('endOverlay').style.display = 'flex';
+
+      const p = state.playerId >= 0 ? state.empires[state.playerId] : null;
+      const st = state.stats || createFreshStats();
+      const areaHeldPct = p ? ((p.trueArea / Math.max(1, state.totalTrueArea)) * 100).toFixed(1) + '%' : '0%';
+      const activeVassals = p ? getVassalsOf(p.id).length : 0;
+      const totalStructsBuilt = st.citiesBuilt + st.fortsBuilt + st.portsBuilt;
+
+      document.getElementById('endStatsGrid').innerHTML = `
+        <div class="end-stat-box"><div class="end-stat-label">Starting Nation</div><div class="end-stat-val">${st.startingNation || (p ? p.name : '—')}</div></div>
+        <div class="end-stat-box"><div class="end-stat-label">Campaign Time</div><div class="end-stat-val">${formatPlayDuration(st.playSeconds)}</div></div>
+        <div class="end-stat-box"><div class="end-stat-label">Earth Controlled</div><div class="end-stat-val" style="color:#38bdf8;">${areaHeldPct}</div></div>
+        <div class="end-stat-box"><div class="end-stat-label">Nations Annexed</div><div class="end-stat-val" style="color:#fbbf24;">${st.nationsAnnexed}</div></div>
+        <div class="end-stat-box"><div class="end-stat-label">Vassals (Cur / Total)</div><div class="end-stat-val">${activeVassals} / ${st.vassalsCreated}</div></div>
+        <div class="end-stat-box"><div class="end-stat-label">Vassals Annexed</div><div class="end-stat-val">${st.vassalsIntegrated}</div></div>
+        <div class="end-stat-box"><div class="end-stat-label">Peak Forces</div><div class="end-stat-val">${formatTroops(st.peakForces)}</div></div>
+        <div class="end-stat-box"><div class="end-stat-label">Peak Gold / Sec</div><div class="end-stat-val" style="color:#fbbf24;">+${Math.round(st.peakGoldPerSec)}G/s</div></div>
+        <div class="end-stat-box"><div class="end-stat-label">Structures Built</div><div class="end-stat-val">${totalStructsBuilt} <span style="font-size:10px; color:#8a9bb8;">(□${st.citiesBuilt} ⬡${st.fortsBuilt} ◇${st.portsBuilt})</span></div></div>
+        <div class="end-stat-box"><div class="end-stat-label">Missiles / Hits</div><div class="end-stat-val" style="color:#fb7185;">${st.missilesLaunched} / ${st.structuresDestroyed}</div></div>
+        <div class="end-stat-box"><div class="end-stat-label">Naval Landings</div><div class="end-stat-val">${st.navalInvasionsLaunched}</div></div>
+        <div class="end-stat-box"><div class="end-stat-label">War Plunder</div><div class="end-stat-val" style="color:#fbbf24;">${formatGold(st.totalGoldPlundered)}</div></div>
+      `;
+
+      // Start with stats hidden as requested, with compact top banner + bottom-right New Campaign button
+      document.getElementById('endStatsPanel').style.display = 'none';
+      document.getElementById('btnToggleEndStats').textContent = '📊 Show Stats';
+      document.getElementById('endBanner').style.display = 'flex';
+      document.getElementById('endNewCampaignBtn').style.display = 'block';
     }
 
     // Country Search & Fly-To
@@ -9076,15 +10150,40 @@
       mBtn.classList.toggle('active', state.sfxEnabled);
     }
 
+    function toggleDisplayMode() {
+      state.displayMode = (state.displayMode === 'political') ? 'alliances' : 'political';
+      const isAlliances = (state.displayMode === 'alliances');
+      const btn = document.getElementById('btnDisplayMode');
+      if (btn) {
+        btn.textContent = isAlliances ? '🗺 Alliances' : '🗺 Political';
+        btn.classList.toggle('active', isAlliances);
+      }
+      const mBtn = document.getElementById('mBtnDisplayMode');
+      if (mBtn) {
+        mBtn.textContent = isAlliances ? '🗺 Display: Alliances' : '🗺 Display: Political';
+        mBtn.classList.toggle('active', isAlliances);
+      }
+      state.mapDirty = true;
+      showToast(isAlliances ? 'Display Mode: Alliances Overlay' : 'Display Mode: Political Map');
+    }
+
     document.getElementById('btnPause').addEventListener('click', togglePauseState);
     document.getElementById('mBtnPause').addEventListener('click', togglePauseState);
     document.getElementById('btnSfx').addEventListener('click', toggleSfxState);
     document.getElementById('mBtnSfx').addEventListener('click', toggleSfxState);
-
+    document.getElementById('btnDisplayMode').addEventListener('click', toggleDisplayMode);
+    document.getElementById('mBtnDisplayMode').addEventListener('click', toggleDisplayMode);
+    document.getElementById('btnSaveGame').addEventListener('click', () => saveCampaign(false));
+    document.getElementById('mBtnSave').addEventListener('click', () => {
+      closeMobileSheets();
+      saveCampaign(false);
+    });
+    document.getElementById('btnResumeSave').addEventListener('click', loadSavedCampaign);
+    document.getElementById('btnClearSave').addEventListener('click', () => clearSavedCampaign(true));
     document.getElementById('btnResetCam').addEventListener('click', resetCamera);
     document.getElementById('mBtnResetCam').addEventListener('click', () => {
-      resetCamera();
       closeMobileSheets();
+      resetCamera();
     });
     document.getElementById('mBtnSearchFromGame').addEventListener('click', () => {
       closeMobileSheets();
@@ -9102,7 +10201,19 @@
     document.getElementById('btnCloseActionSheet').addEventListener('click', closeMobileSheets);
     document.getElementById('btnCloseGameSheet').addEventListener('click', closeMobileSheets);
 
-    document.getElementById('btnPlayAgain').addEventListener('click', initNewCampaign);
+    document.getElementById('endNewCampaignBtn').addEventListener('click', initNewCampaign);
+    document.getElementById('btnToggleEndStats').addEventListener('click', () => {
+      const panel = document.getElementById('endStatsPanel');
+      const btn = document.getElementById('btnToggleEndStats');
+      const open = panel.style.display === 'block';
+      panel.style.display = open ? 'none' : 'block';
+      btn.textContent = open ? '📊 Show Stats' : '📊 Hide Stats';
+    });
+    document.getElementById('btnHideEndStats').addEventListener('click', () => {
+      document.getElementById('endStatsPanel').style.display = 'none';
+      document.getElementById('btnToggleEndStats').textContent = '📊 Show Stats';
+    });
+
     document.getElementById('btnWarsMenu').addEventListener('click', () => toggleWarsMenu());
     document.getElementById('btnCloseWarsMenu').addEventListener('click', () => toggleWarsMenu(false));
     document.getElementById('btnTopReset').addEventListener('click', showResetConfirm);
@@ -9111,6 +10222,25 @@
       initNewCampaign();
     });
     document.getElementById('btnConfirmResetNo').addEventListener('click', hideResetConfirm);
+
+    // Prevent periodic HUD innerHTML refreshes from dropping button clicks/taps mid-press
+    ['warsMenu', 'diplomacyPanel', 'activeFrontsPanel'].forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('mousedown', () => { state.hudPointerDown = true; });
+      el.addEventListener('touchstart', () => { state.hudPointerDown = true; }, { passive: true });
+    });
+    window.addEventListener('mouseup', () => { state.hudPointerDown = false; });
+    window.addEventListener('touchend', () => { setTimeout(() => { state.hudPointerDown = false; }, 120); });
+    window.addEventListener('touchcancel', () => { state.hudPointerDown = false; });
+
+    // Auto-save whenever player switches apps or closes the tab (critical for iOS Safari)
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && state.phase === 'playing') saveCampaign(true);
+    });
+    window.addEventListener('pagehide', () => {
+      if (state.phase === 'playing') saveCampaign(true);
+    });
 
     // Keyboard shortcuts: Space = Pause, 1-4 = Commit %, Q/Esc = Attack, C/V/B/M/D = Actions, W = Wars, R = Reset Globe, F = Quick Search
     window.addEventListener('keydown', e => {
