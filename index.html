@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <meta name="theme-color" content="#03060f" />
   <title>Frontlines: World 3D</title>
   <!-- Three.js r128 for interactive 3D Globe, D3 v7 & TopoJSON for real Natural Earth 50m world borders -->
@@ -31,16 +31,32 @@
       -webkit-user-select: none;
     }
 
+        html {
+      background-color: #02040a;
+      color-scheme: dark;
+    }
+
     html, body {
       margin: 0;
       padding: 0;
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: radial-gradient(circle at 50% 45%, #091227 0%, #02040a 100%);
+      background-color: #02040a;
+      background-image: radial-gradient(circle at 50% 45%, #091227 0%, #02040a 100%);
       color: var(--text-main);
       font-family: var(--font-sans);
       touch-action: none;
+    }
+
+    #iosTopShield {
+      display: none;
+    }
+
+    @media (display-mode: standalone) {
+      html, body, #globeContainer, #overlayCanvas {
+        min-height: 100lvh;
+      }
     }
 
     #globeContainer {
