@@ -73,7 +73,11 @@
   let geoBaked = false;
   let vectorBakeStarted = false;
   let vectorLandMask = null; // Uint8Array(GEO_W * GEO_H) from Natural Earth 50m vector polygons
+  let vectorOwner2026 = null; // Cached 2026 2880×1440 dilated owner grid for instant era switching
+  let customScenarioActive = false;
   let hasVectorOwner = false;
+  let vectorReadyResolve = null;
+  const vectorReadyPromise = new Promise(resolve => { vectorReadyResolve = resolve; });
 
   let cloudMesh = null;
   let cloudMat = null;
@@ -964,27 +968,9 @@
           }
         }
 
-        if (vectorOwnerTexture) vectorOwnerTexture.dispose();
-        vectorOwnerTexture = new THREE.DataTexture(
-          dilA,
-          GEO_W,
-          GEO_H,
-          THREE.LuminanceFormat,
-          THREE.UnsignedByteType
-        );
-        vectorOwnerTexture.minFilter = THREE.NearestFilter;
-        vectorOwnerTexture.magFilter = THREE.NearestFilter;
-        vectorOwnerTexture.wrapS = THREE.RepeatWrapping;
-        vectorOwnerTexture.wrapT = THREE.ClampToEdgeWrapping;
-        vectorOwnerTexture.flipY = false;
-        vectorOwnerTexture.generateMipmaps = false;
-        vectorOwnerTexture.unpackAlignment = 1;
-        vectorOwnerTexture.needsUpdate = true;
-        hasVectorOwner = true;
-
-        if (hdUniforms) {
-          hdUniforms.uVectorOwnerTex.value = vectorOwnerTexture;
-          hdUniforms.uHasVectorOwner.value = 1.0;
+        vectorOwner2026 = new Uint8Array(dilA);
+        if (!customScenarioActive) {
+          uploadVectorOwnerData(vectorOwner2026, true);
         }
       }
 
@@ -998,6 +984,78 @@
       syncOwnerAndPaletteTextures(true);
     } catch (err) {
       console.warn('[Frontlines Visuals] Vector coastline enhancement skipped:', err);
+    } finally {
+      if (vectorReadyResolve) {
+        vectorReadyResolve(vectorLandMask);
+        vectorReadyResolve = null;
+      }
+    }
+  }
+
+  // Uploads any 2880×1440 scenario owner grid (0..252 = nation, 254 = ICE, 255 = WATER) into the HD shader
+  function uploadVectorOwnerData(rawOwnerArr, alreadyDilated) {
+    const vecSize = GEO_W * GEO_H;
+    if (!rawOwnerArr || rawOwnerArr.length !== vecSize) return;
+
+    let finalArr;
+    if (alreadyDilated) {
+      finalArr = rawOwnerArr;
+    } else {
+      let dilA = new Uint8Array(rawOwnerArr);
+      let dilB = new Uint8Array(vecSize);
+      for (let pass = 0; pass < 2; pass++) {
+        const src = pass === 0 ? dilA : dilB;
+        const dst = pass === 0 ? dilB : dilA;
+        for (let y = 0; y < GEO_H; y++) {
+          const row = y * GEO_W;
+          const upRow = y > 0 ? row - GEO_W : row;
+          const dnRow = y < GEO_H - 1 ? row + GEO_W : row;
+          for (let x = 0; x < GEO_W; x++) {
+            const idx = row + x;
+            const v = src[idx];
+            if (v !== 255) {
+              dst[idx] = v;
+              continue;
+            }
+            const lx = x === 0 ? GEO_W - 1 : x - 1;
+            const rx = x === GEO_W - 1 ? 0 : x + 1;
+            let pick = 255;
+            if (src[row + lx] !== 255) pick = src[row + lx];
+            else if (src[row + rx] !== 255) pick = src[row + rx];
+            else if (src[upRow + x] !== 255) pick = src[upRow + x];
+            else if (src[dnRow + x] !== 255) pick = src[dnRow + x];
+            else if (src[upRow + lx] !== 255) pick = src[upRow + lx];
+            else if (src[upRow + rx] !== 255) pick = src[upRow + rx];
+            else if (src[dnRow + lx] !== 255) pick = src[dnRow + lx];
+            else if (src[dnRow + rx] !== 255) pick = src[dnRow + rx];
+            dst[idx] = pick;
+          }
+        }
+      }
+      finalArr = dilA;
+    }
+
+    if (vectorOwnerTexture) vectorOwnerTexture.dispose();
+    vectorOwnerTexture = new THREE.DataTexture(
+      finalArr,
+      GEO_W,
+      GEO_H,
+      THREE.LuminanceFormat,
+      THREE.UnsignedByteType
+    );
+    vectorOwnerTexture.minFilter = THREE.NearestFilter;
+    vectorOwnerTexture.magFilter = THREE.NearestFilter;
+    vectorOwnerTexture.wrapS = THREE.RepeatWrapping;
+    vectorOwnerTexture.wrapT = THREE.ClampToEdgeWrapping;
+    vectorOwnerTexture.flipY = false;
+    vectorOwnerTexture.generateMipmaps = false;
+    vectorOwnerTexture.unpackAlignment = 1;
+    vectorOwnerTexture.needsUpdate = true;
+    hasVectorOwner = true;
+
+    if (hdUniforms) {
+      hdUniforms.uVectorOwnerTex.value = vectorOwnerTexture;
+      hdUniforms.uHasVectorOwner.value = 1.0;
     }
   }
 
@@ -1072,6 +1130,16 @@
       paletteData[p2 + 1] = metaFlags;
       paletteData[p2 + 2] = remapByte;
       paletteData[p2 + 3] = 255;
+    }
+
+    // Reset unused slots when switching to historical scenarios with fewer than 196 nations
+    for (let id = state.empires.length; id < 254; id++) {
+      const p0 = id * 4;
+      paletteData[p0] = 7; paletteData[p0 + 1] = 15; paletteData[p0 + 2] = 32; paletteData[p0 + 3] = 255;
+      const p1 = (256 + id) * 4;
+      paletteData[p1] = 24; paletteData[p1 + 1] = 52; paletteData[p1 + 2] = 88; paletteData[p1 + 3] = 255;
+      const p2 = (512 + id) * 4;
+      paletteData[p2] = 0; paletteData[p2 + 1] = 0; paletteData[p2 + 2] = id; paletteData[p2 + 3] = 255;
     }
 
     // Index 254 = Antarctica glacial ice sheet
@@ -1911,11 +1979,11 @@
   function syncVisualToggleButtons() {
     const hd = VISUAL_OPTS.hdEnabled;
     if (desktopGfxBtn) {
-      desktopGfxBtn.textContent = hd ? '✨ HD v9' : '✨ Classic';
+      desktopGfxBtn.textContent = hd ? '✨ HD v10' : '✨ Classic';
       desktopGfxBtn.classList.toggle('active', hd);
     }
     if (mobileGfxBtn) {
-      mobileGfxBtn.textContent = hd ? '✨ Graphics: HD v9' : '✨ Graphics: Classic';
+      mobileGfxBtn.textContent = hd ? '✨ Graphics: HD v10' : '✨ Graphics: Classic';
       mobileGfxBtn.classList.toggle('active', hd);
     }
   }
@@ -2061,7 +2129,7 @@
     hookRenderLoop();
 
     window.FRONTLINES_VISUALS = {
-      version: 9,
+      version: 10,
       opts: VISUAL_OPTS,
       setHD(enabled) {
         VISUAL_OPTS.hdEnabled = !!enabled;
@@ -2081,6 +2149,25 @@
       setStars(enabled) {
         VISUAL_OPTS.starsEnabled = !!enabled;
         applyVisualModeState();
+      },
+      ensureVectorReady() {
+        if (!vectorBakeStarted) bakeVectorCoastlinesAsync();
+        return vectorLandMask ? Promise.resolve(vectorLandMask) : vectorReadyPromise;
+      },
+      getVectorLandMask() {
+        return vectorLandMask;
+      },
+      setScenarioVectorOwner(rawArr) {
+        customScenarioActive = true;
+        uploadVectorOwnerData(rawArr, false);
+        syncOwnerAndPaletteTextures(true);
+      },
+      restore2026VectorOwner() {
+        customScenarioActive = false;
+        if (vectorOwner2026) {
+          uploadVectorOwnerData(vectorOwner2026, true);
+        }
+        syncOwnerAndPaletteTextures(true);
       },
       rebake() {
         geoBaked = false;
