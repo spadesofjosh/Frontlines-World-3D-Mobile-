@@ -85,9 +85,11 @@
     diplo: -2,
     displayMode: '',
     alliances: -1,
+    truces: -1,
     offLen: -1,
     redSize: -1,
-    blueSize: -1
+    blueSize: -1,
+    flashRebuild: -1
   };
 
   // ===========================================================================
@@ -410,13 +412,9 @@
                (arr[r1 + x0] * (1 - tx) + arr[r1 + x1] * tx) * ty;
       }
 
-      // 3. Build 2880×1440 RGBA canvas for uGeoTex
-      const geoCanvas = document.createElement('canvas');
-      geoCanvas.width = GEO_W;
-      geoCanvas.height = GEO_H;
-      const geoCtx = geoCanvas.getContext('2d');
-      const geoImg = geoCtx.createImageData(GEO_W, GEO_H);
-      const geoBuf32 = new Uint32Array(geoImg.data.buffer);
+      // 3. Build raw 2880×1440 RGBA DataTexture for uGeoTex
+      //    (Direct DataTexture avoids Canvas2D premultiplied alpha zeroing out lowlands!)
+      const geoBytes = new Uint8Array(GEO_W * GEO_H * 4);
 
       for (let gy = 0; gy < GEO_H; gy++) {
         const gRow = gy * GEO_W;
@@ -447,17 +445,21 @@
             }
           }
 
-          geoBuf32[gIdx] = packABGR(landVal, gChannel, bChannel, aChannel);
+          const p = gIdx * 4;
+          geoBytes[p]     = landVal;
+          geoBytes[p + 1] = gChannel;
+          geoBytes[p + 2] = bChannel;
+          geoBytes[p + 3] = aChannel;
         }
       }
 
-      geoCtx.putImageData(geoImg, 0, 0);
-
       if (geoTexture) geoTexture.dispose();
-      geoTexture = new THREE.CanvasTexture(geoCanvas);
+      geoTexture = new THREE.DataTexture(geoBytes, GEO_W, GEO_H, THREE.RGBAFormat, THREE.UnsignedByteType);
       geoTexture.minFilter = THREE.LinearFilter;
       geoTexture.magFilter = THREE.LinearFilter;
       geoTexture.generateMipmaps = false;
+      geoTexture.flipY = false;
+      geoTexture.premultiplyAlpha = false;
       geoTexture.wrapS = THREE.RepeatWrapping;
       geoTexture.wrapT = THREE.ClampToEdgeWrapping;
       geoTexture.needsUpdate = true;
@@ -510,20 +512,20 @@
 
       // Render razor-sharp anti-aliased Natural Earth 50m polygons
       mCtx.fillStyle = '#ffffff';
-      mCtx.beginPath();
-      pathGen(countriesGeo);
-      mCtx.fill();
-
-      // Also stamp smooth anti-aliased circles for microstates (Andorra, Vatican, Singapore, islands)
-      // so every playable microstate has a clean vector silhouette matching baseOwnerGrid
+      // Also stamp smooth anti-aliased circles for microstates & tiny island nations
+      // so every playable nation has a clean vector silhouette matching baseOwnerGrid
       if (typeof COUNTRY_DEFS !== 'undefined' && typeof lonLatToGrid === 'function') {
+        const preCheck = mCtx.getImageData(0, 0, GEO_W, GEO_H).data;
         for (let i = 0; i < COUNTRY_DEFS.length; i++) {
           const def = COUNTRY_DEFS[i];
-          if (!def.microstateRadius) continue;
-          const pt = lonLatToGrid(def.coords[0], def.coords[1]);
+          const pt = def._projCap || lonLatToGrid(def.coords[0], def.coords[1]);
           const cx = (pt.x + 0.5) * 2;
           const cy = (pt.y + 0.5) * 2;
-          const rad = def.microstateRadius * 2.05;
+          const px = Math.max(0, Math.min(GEO_W - 1, Math.floor(cx)));
+          const py = Math.max(0, Math.min(GEO_H - 1, Math.floor(cy)));
+          const missingOnVector = preCheck[(py * GEO_W + px) * 4] < 128;
+          if (!def.microstateRadius && !missingOnVector) continue;
+          const rad = (def.microstateRadius || 2.1) * 2.05;
           mCtx.beginPath();
           mCtx.arc(cx, cy, rad, 0, Math.PI * 2);
           mCtx.fill();
@@ -613,23 +615,28 @@
       diplo: state.selectedDiploId,
       displayMode: state.displayMode,
       alliances: state.alliances ? state.alliances.size : 0,
+      truces: state.truces ? state.truces.size : 0,
       offLen: state.offensives ? state.offensives.length : 0,
       redSize: state.flashRedSet ? state.flashRedSet.size : 0,
-      blueSize: state.flashBlueSet ? state.flashBlueSet.size : 0
+      blueSize: state.flashBlueSet ? state.flashBlueSet.size : 0,
+      flashRebuild: state.lastFlashRebuild || 0
     };
 
-    // Skip heavy 1440×720 owner texture upload when index.html only set mapDirty for flash pulse
+    // Skip heavy 1440×720 owner texture upload ONLY when index.html set mapDirty purely for flash pulse
     if (
       !forceFull &&
+      cur.flashRebuild !== lastOwnerSyncState.flashRebuild &&
       cur.tick === lastOwnerSyncState.tick &&
       cur.phase === lastOwnerSyncState.phase &&
       cur.hover === lastOwnerSyncState.hover &&
       cur.diplo === lastOwnerSyncState.diplo &&
       cur.alliances === lastOwnerSyncState.alliances &&
+      cur.truces === lastOwnerSyncState.truces &&
       cur.offLen === lastOwnerSyncState.offLen &&
       cur.redSize === lastOwnerSyncState.redSize &&
       cur.blueSize === lastOwnerSyncState.blueSize
     ) {
+      lastOwnerSyncState.flashRebuild = cur.flashRebuild;
       return;
     }
     lastOwnerSyncState = cur;
@@ -822,14 +829,14 @@
         vec3 V = normalize(cameraPosition - vWorldPos);
         vec3 L = normalize(uSunDir);
 
-        vec4 geo = texture2D(uGeoTex, vUv);
+        // Flip Y for DataTexture lookups (row 0 = North Pole -> vUv.y = 1.0)
+        vec2 oUv = vec2(vUv.x, 1.0 - vUv.y);
+        vec4 geo = texture2D(uGeoTex, oUv);
         float landMaskRaw = geo.r;   // 2× anti-aliased Natural Earth 50m land mask
         float reliefOrSea = geo.g;   // Hillshade on land, seafloor relief on water
         float bathyShelf  = geo.b;   // Smooth coastal bathymetry
         float alpinePeak  = geo.a;   // High-altitude snow crest
 
-        // Flip Y for DataTexture lookup (row 0 = North Pole -> vUv.y = 1.0)
-        vec2 oUv = vec2(vUv.x, 1.0 - vUv.y);
         vec2 coord = oUv * GRID_SIZE_F - 0.5;
         vec2 base = floor(coord);
         vec2 f = fract(coord);
@@ -1422,7 +1429,7 @@
     hookRenderLoop();
 
     window.FRONTLINES_VISUALS = {
-      version: 3,
+      version: 4,
       opts: VISUAL_OPTS,
       setHD(enabled) {
         VISUAL_OPTS.hdEnabled = !!enabled;
