@@ -1,13 +1,13 @@
 // =============================================================================
-// FRONTLINES: WORLD 3D — HISTORICAL START DATES ENGINE (scenarios.js v6)
+// FRONTLINES: WORLD 3D — HISTORICAL START DATES ENGINE (scenarios.js v7)
 // Adds 4 playable world eras at full 2880×1440 HD vector resolution with
 // Option B Vassals (major dominions & colonies as Vassals, small colonies merged):
 //   • 2026 — Modern World (Default, 196 countries)
 //   • 1960 — Peak Cold War (NATO vs. Warsaw Pact, intact USSR, East/West Germany)
 //   • 1942 — Height of WWII (Nov 1942 Peak Axis vs. Allies, Stalingrad, Vichy, Japan)
 //   • 1861 — Age of Steel & US Civil War (Exact 10m Union vs. Confederacy, 10 Canadian
-//            colonies, fractured Germany, unified Italy + Papal States, Russian Alaska,
-//            Qing & Taiping, Ottoman Egypt, British Empire in London)
+//            colonies, vector German Confederation, unified Italy + Papal States,
+//            Russian Alaska, Qing & Taiping, Ottoman Egypt, British Empire in London)
 // =============================================================================
 
 (function initFrontlinesScenarios() {
@@ -84,8 +84,8 @@
     'United States': '#2b82eb',
     'British Empire': '#e6456c',
     'British North America': '#e05353',
-    'Canada West': '#e85d75',
-    'Canada East': '#d64b68',
+    'Upper Canada': '#e85d75',
+    'Lower Canada': '#d64b68',
     'Nova Scotia': '#ed748a',
     'New Brunswick': '#db5670',
     'Prince Edward Island': '#f2859a',
@@ -102,6 +102,7 @@
     'Kingdom of Bavaria': '#46b4e6',
     'Kingdom of Hanover': '#c9a86a',
     'Kingdom of Saxony': '#3da846',
+    'Thuringia': '#5ca878',
     'Mecklenburg': '#7c52b5',
     'Hesse': '#a88452',
     'Kingdom of Baden': '#cc3b3b',
@@ -176,8 +177,8 @@
     'Confederate States': ['Richmond', -77.43, 37.54],
     'British Empire': ['London', -0.13, 51.51],
     'British North America': ['Ottawa', -75.70, 45.42],
-    'Canada West': ['Toronto', -79.38, 43.65],
-    'Canada East': ['Quebec City', -71.21, 46.81],
+    'Upper Canada': ['Toronto', -79.38, 43.65],
+    'Lower Canada': ['Quebec City', -71.21, 46.81],
     'Nova Scotia': ['Halifax', -63.57, 44.65],
     'New Brunswick': ['Fredericton', -66.64, 45.96],
     'Prince Edward Island': ['Charlottetown', -63.13, 46.24],
@@ -194,6 +195,7 @@
     'Kingdom of Bavaria': ['Munich', 11.58, 48.14],
     'Kingdom of Hanover': ['Hanover', 9.74, 52.37],
     'Kingdom of Saxony': ['Dresden', 13.74, 51.05],
+    'Thuringia': ['Weimar', 11.33, 50.98],
     'Mecklenburg': ['Schwerin', 11.41, 53.63],
     'Hesse': ['Kassel', 9.49, 51.31],
     'Kingdom of Baden': ['Karlsruhe', 8.40, 49.01],
@@ -357,8 +359,10 @@
         'kenya': 'British East Africa',
         'british east africa': 'British East Africa',
         'uganda': 'British East Africa',
-        'tanganyika': 'British East Africa',
-        'tanzania': 'British East Africa',
+        'tanganyika': 'Tanzania',
+        'tanzania': 'Tanzania',
+        'tanzania, united republic of': 'Tanzania',
+        'united republic of tanzania': 'Tanzania',
         'rhodesia': 'Rhodesia & Nyasaland',
         'southern rhodesia': 'Rhodesia & Nyasaland',
         'northern rhodesia': 'Rhodesia & Nyasaland',
@@ -624,6 +628,9 @@
         'somalia': 'United Kingdom',
         'somaliland': 'United Kingdom',
         'eritrea': 'United Kingdom',
+        'sudan': 'United Kingdom',
+        'anglo-egyptian sudan': 'United Kingdom',
+        'south sudan': 'United Kingdom',
         'kenya': 'United Kingdom',
         'uganda': 'United Kingdom',
         'tanganyika': 'United Kingdom',
@@ -710,7 +717,7 @@
         { target: 'Belgium', isos: ['180', '646', '108'] },
         { target: 'Vichy France', isos: ['262'] },
         { target: 'Portugal', isos: ['508'] },
-        { target: 'United Kingdom', isos: ['454', '231', '232', '706', '404', '800', '834', '894', '716', '144'], names: ['somaliland'] },
+        { target: 'United Kingdom', isos: ['454', '231', '232', '706', '404', '800', '834', '894', '716', '144', '729', '728'], names: ['somaliland'] },
         { target: 'Egypt', isos: ['818'] },
         { target: 'Mesopotamia', isos: ['368'] },
         { target: 'Iran', isos: ['364'] },
@@ -801,8 +808,8 @@
         'Khedivate of Egypt': 130,
         'Netherlands': 115,
         'Dutch East Indies': 110,
-        'Canada West': 65,
-        'Canada East': 60,
+        'Upper Canada': 65,
+        'Lower Canada': 60,
         "Rupert's Land": 45,
         'North-Western Territory': 34,
         'Nova Scotia': 36,
@@ -814,6 +821,7 @@
         'Kingdom of Bavaria': 85,
         'Kingdom of Hanover': 70,
         'Kingdom of Saxony': 65,
+        'Thuringia': 44,
         'Kingdom of Württemberg': 52,
         'Kingdom of Baden': 48,
         'Hesse': 46,
@@ -953,8 +961,8 @@
         'greenland': 'Denmark'
       },
       vassals: [
-        { vassal: 'Canada West', overlord: 'British Empire' },
-        { vassal: 'Canada East', overlord: 'British Empire' },
+        { vassal: 'Upper Canada', overlord: 'British Empire' },
+        { vassal: 'Lower Canada', overlord: 'British Empire' },
         { vassal: 'Nova Scotia', overlord: 'British Empire' },
         { vassal: 'New Brunswick', overlord: 'British Empire' },
         { vassal: 'Prince Edward Island', overlord: 'British Empire' },
@@ -1069,7 +1077,7 @@
           color: '#e6456c',
           rgb: [230, 69, 108],
           members: [
-            'British Empire', 'Canada West', 'Canada East', 'Nova Scotia',
+            'British Empire', 'Upper Canada', 'Lower Canada', 'Nova Scotia',
             'New Brunswick', 'Prince Edward Island', 'Newfoundland',
             'British Columbia', 'Vancouver Island', "Rupert's Land",
             'North-Western Territory', 'British Raj', 'Australia',
@@ -1078,25 +1086,19 @@
         },
         {
           id: 3,
-          name: 'Austrian German League',
-          short: 'AUSTRIA',
-          color: '#a33572',
-          rgb: [163, 53, 114],
+          name: 'German Confederation',
+          short: 'GER-CONF',
+          color: '#d97706',
+          rgb: [217, 119, 6],
           members: [
-            'Austrian Empire', 'Kingdom of Bavaria', 'Kingdom of Hanover',
-            'Kingdom of Saxony', 'Kingdom of Württemberg', 'Kingdom of Baden', 'Hesse'
+            'Austrian Empire', 'Kingdom of Prussia', 'Kingdom of Bavaria',
+            'Kingdom of Hanover', 'Kingdom of Saxony', 'Thuringia',
+            'Kingdom of Württemberg', 'Kingdom of Baden', 'Hesse',
+            'Mecklenburg', 'Luxembourg'
           ]
         },
         {
           id: 4,
-          name: 'Prussian-Italian Pact',
-          short: 'PRUSSIA',
-          color: '#3f557a',
-          rgb: [63, 85, 122],
-          members: ['Kingdom of Prussia', 'Mecklenburg', 'Kingdom of Italy']
-        },
-        {
-          id: 5,
           name: 'French Empire',
           short: 'FRANCE',
           color: '#4868d4',
@@ -1104,7 +1106,7 @@
           members: ['French Empire', 'French Algeria', 'Papal States']
         },
         {
-          id: 6,
+          id: 5,
           name: 'Ottoman Realm',
           short: 'OTTOMAN',
           color: '#4a9452',
@@ -1112,7 +1114,7 @@
           members: ['Ottoman Empire', 'Khedivate of Egypt', 'United Principalities', 'Principality of Serbia', 'Beylik of Tunis']
         },
         {
-          id: 7,
+          id: 6,
           name: 'Russian Empire',
           short: 'RUSSIA',
           color: '#2f8c4d',
@@ -1338,7 +1340,7 @@
   // 1861 Canadian Colonies (all 10 historical colonies, applied strictly over Canada)
   const CANADA_1861_TARGETS = [
     'North-Western Territory', "Rupert's Land", 'British Columbia', 'Vancouver Island',
-    'Canada West', 'Canada East', 'New Brunswick', 'Nova Scotia', 'Prince Edward Island', 'Newfoundland'
+    'Upper Canada', 'Lower Canada', 'New Brunswick', 'Nova Scotia', 'Prince Edward Island', 'Newfoundland'
   ];
   const OVERLAYS_1861_CANADA = [
     // 1. Rupert's Land (Hudson Bay watershed: Manitoba, Saskatchewan, S. Alberta, N. Ontario & N. Quebec)
@@ -1369,9 +1371,9 @@
         [-126.2, 48.6], [-128.8, 50.4], [-128.8, 51.0]
       ])
     },
-    // 4. Canada West (Formerly Upper Canada / Southern & Central Ontario)
+    // 4. Upper Canada (Southern & Central Ontario)
     {
-      target: 'Canada West',
+      target: 'Upper Canada',
       onlyOver: CANADA_1861_TARGETS,
       feature: polyFeat([
         [-95.2, 49.0], [-90.5, 48.5], [-85.5, 49.0], [-79.2, 48.2],
@@ -1379,9 +1381,9 @@
         [-83.5, 41.6], [-85.5, 46.5], [-95.2, 49.0]
       ])
     },
-    // 5. Canada East (Formerly Lower Canada / Southern Quebec & Gaspé)
+    // 5. Lower Canada (Southern Quebec & Gaspé)
     {
-      target: 'Canada East',
+      target: 'Lower Canada',
       onlyOver: CANADA_1861_TARGETS,
       feature: polyFeat([
         [-79.2, 48.2], [-73.0, 49.5], [-66.5, 51.8], [-57.1, 52.0], [-57.1, 50.8],
@@ -1420,6 +1422,130 @@
       target: 'Newfoundland',
       onlyOver: CANADA_1861_TARGETS,
       feature: LABRADOR_NFLD_POLY
+    }
+  ];
+
+  // 1861 Europe: Prussian East/Silesia, Austrian Empire (with South Tyrol/Venetia/Galicia/Transylvania),
+  // Papal States & Balkans (German Confederation states use official deutschlandGeoJSON vector polygons!)
+  const OVERLAYS_1861_EUROPE = [
+    // 1. Prussian East/West Prussia, Pomerania, Posen & Upper/Lower Silesia (zero Russian coastal or Silesian blips!)
+    {
+      target: 'Kingdom of Prussia',
+      onlyOver: ['Russian Empire'],
+      feature: polyFeat([
+        [13.4, 55.6], [22.9, 56.2], [23.1, 54.4], [21.3, 53.25],
+        [18.8, 53.0], [17.7, 51.95], [18.6, 50.9], [19.35, 50.1], [19.25, 49.65],
+        [16.4, 49.75], [14.0, 50.9], [13.4, 55.6]
+      ])
+    },
+    // 2. Austrian Galicia & Bukovina (meets Prussia cleanly in Upper Silesia — zero Russian triangle!)
+    {
+      target: 'Austrian Empire',
+      onlyOver: ['Russian Empire'],
+      feature: polyFeat([
+        [18.65, 50.35], [20.6, 50.45], [22.9, 50.65], [25.3, 50.25], [26.4, 48.6],
+        [25.7, 47.4], [22.5, 47.8], [18.55, 49.35], [18.65, 50.35]
+      ])
+    },
+    // 3. Austrian Transylvania & Banat (sweeps entire Carpathian interior so zero stray green specks survive)
+    {
+      target: 'Austrian Empire',
+      onlyOver: ['United Principalities', 'Principality of Serbia', 'Ottoman Empire', 'Russian Empire'],
+      feature: polyFeat([
+        [20.1, 47.0], [23.8, 48.2], [26.45, 47.7], [26.55, 45.45],
+        [24.3, 45.25], [22.25, 44.7], [20.1, 44.75], [20.1, 47.0]
+      ])
+    },
+    // 4. Ottoman Dobruja (Black Sea strip south of Danube delta)
+    {
+      target: 'Ottoman Empire',
+      onlyOver: ['United Principalities'],
+      feature: polyFeat([
+        [27.7, 45.3], [29.8, 45.3], [29.2, 43.7], [27.3, 43.9], [27.7, 45.3]
+      ])
+    },
+    // 5. Ottoman Kosovo & Southern Serbia (Serbia in 1861 only extended down to ~43.3°N)
+    {
+      target: 'Ottoman Empire',
+      onlyOver: ['Principality of Serbia', 'Kingdom of Greece'],
+      feature: polyFeat([
+        [19.5, 43.45], [22.9, 43.45], [22.9, 41.7], [19.5, 41.7], [19.5, 43.45]
+      ])
+    },
+    // 6. Kingdom of Greece (Southern Greece, Peloponnese, Attica & Cyclades — Thessaly/Epirus/Crete stay Ottoman)
+    {
+      target: 'Kingdom of Greece',
+      onlyOver: ['Ottoman Empire'],
+      feature: polyFeat([
+        [20.5, 39.15], [24.6, 39.15], [26.3, 37.8], [26.0, 36.2],
+        [21.0, 36.2], [20.5, 39.15]
+      ])
+    },
+    // 7. Austrian Venetia, South Tyrol, Trentino & Friuli (extends to 47.35°N — zero Italian blip inside Austria!)
+    {
+      target: 'Austrian Empire',
+      onlyOver: ['Kingdom of Italy'],
+      feature: polyFeat([
+        [10.35, 47.35], [14.25, 47.15], [14.25, 45.35], [12.55, 44.82],
+        [10.75, 45.02], [10.45, 45.95], [10.35, 47.35]
+      ])
+    },
+    // 8. Papal States (Rome & Lazio, protected by France until 1870)
+    {
+      target: 'Papal States',
+      onlyOver: ['Kingdom of Italy'],
+      feature: polyFeat([
+        [11.45, 42.75], [13.2, 42.65], [13.45, 41.3], [11.8, 41.75], [11.45, 42.75]
+      ])
+    }
+  ];
+
+  // Fallback polygons for 1861 German states ONLY if deutschlandGeoJSON CDN is unreachable
+  const OVERLAYS_1861_GERMANY_FALLBACK = [
+    {
+      target: 'Denmark',
+      onlyOver: ['Kingdom of Prussia'],
+      feature: polyFeat([[8.1, 55.4], [11.35, 55.4], [11.2, 53.55], [8.55, 53.85], [8.1, 55.4]])
+    },
+    {
+      target: 'Mecklenburg',
+      onlyOver: ['Kingdom of Prussia'],
+      feature: polyFeat([[10.7, 54.45], [12.75, 54.45], [12.65, 53.25], [10.6, 53.35], [10.7, 54.45]])
+    },
+    {
+      target: 'Kingdom of Hanover',
+      onlyOver: ['Kingdom of Prussia'],
+      feature: polyFeat([[6.7, 53.9], [10.65, 53.7], [11.35, 52.85], [10.65, 51.65], [9.4, 51.6], [8.1, 52.25], [7.2, 52.25], [6.7, 53.9]])
+    },
+    {
+      target: 'Hesse',
+      onlyOver: ['Kingdom of Prussia'],
+      feature: polyFeat([[8.15, 51.65], [10.2, 51.55], [10.2, 50.05], [8.9, 49.6], [7.95, 50.0], [8.15, 51.65]])
+    },
+    {
+      target: 'Thuringia',
+      onlyOver: ['Kingdom of Prussia'],
+      feature: polyFeat([[10.1, 51.5], [12.2, 51.45], [12.15, 50.3], [10.1, 50.4], [10.1, 51.5]])
+    },
+    {
+      target: 'Kingdom of Baden',
+      onlyOver: ['Kingdom of Prussia'],
+      feature: polyFeat([[7.45, 49.6], [8.9, 49.6], [8.65, 48.6], [9.25, 47.65], [7.45, 47.55], [7.45, 49.6]])
+    },
+    {
+      target: 'Kingdom of Württemberg',
+      onlyOver: ['Kingdom of Prussia'],
+      feature: polyFeat([[8.65, 49.6], [10.25, 49.55], [10.1, 47.65], [9.25, 47.65], [8.65, 48.6], [8.65, 49.6]])
+    },
+    {
+      target: 'Kingdom of Bavaria',
+      onlyOver: ['Kingdom of Prussia'],
+      feature: polyFeat([[9.0, 50.55], [12.15, 50.32], [13.95, 48.75], [13.1, 47.3], [10.05, 47.4], [10.15, 49.55], [9.0, 49.85], [9.0, 50.55]])
+    },
+    {
+      target: 'Kingdom of Saxony',
+      onlyOver: ['Kingdom of Prussia'],
+      feature: polyFeat([[11.9, 51.55], [15.05, 51.52], [14.8, 50.8], [12.15, 50.25], [11.9, 51.55]])
     }
   ];
 
@@ -1754,6 +1880,20 @@
     return null;
   }
 
+  // Official German federal state (Bundesländer) vector polygons for crisp 1860s German Confederation borders
+  async function fetchGermanyStatesGeo() {
+    try {
+      const geo = await fetchCachedJson('germany-states-geo', [
+        'https://cdn.jsdelivr.net/gh/isellsoap/deutschlandGeoJSON@main/2_bundeslaender/4_niedrig.geo.json',
+        'https://raw.githubusercontent.com/isellsoap/deutschlandGeoJSON/main/2_bundeslaender/4_niedrig.geo.json'
+      ]);
+      if (geo && Array.isArray(geo.features)) return geo.features;
+    } catch (e) {
+      console.warn('[Frontlines Scenarios] Germany states GeoJSON fallback active:', e);
+    }
+    return null;
+  }
+
   const hiProj = d3.geoEquirectangular()
     .scale(GEO_W / (2 * Math.PI))
     .translate([GEO_W / 2, GEO_H / 2]);
@@ -1925,6 +2065,9 @@
 
     // 3. Keep clean sovereign name (preferring exact 2026 spelling if known)
     if (rawName) {
+      if (lowerName === 'tanzania, united republic of' || lowerName === 'united republic of tanzania') {
+        return 'Tanzania';
+      }
       if (capital2026ByName.has(lowerName)) {
         return capital2026ByName.get(lowerName).canonicalName;
       }
@@ -1966,9 +2109,25 @@
 
     let usStatesGeo = null;
     let canadaProvFeats = null;
+    let germanyStateFeats = null;
     if (scenarioId === '1942' || scenarioId === '1861') {
       statusCb('Fetching official Canadian provincial vector borders...');
       canadaProvFeats = await fetchCanadaProvincesGeo();
+    }
+    if (scenarioId === '1861') {
+      statusCb('Fetching official 10m US & German Confederation vector borders...');
+      try {
+        const usTopo = await fetchCachedJson('us-states-10m', [
+          'https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json',
+          'https://unpkg.com/us-atlas@3/states-10m.json'
+        ]);
+        if (usTopo && usTopo.objects && usTopo.objects.states && typeof topojson !== 'undefined') {
+          usStatesGeo = topojson.feature(usTopo, usTopo.objects.states);
+        }
+      } catch (e) {
+        console.warn('[Frontlines Scenarios] us-atlas fallback active:', e);
+      }
+      germanyStateFeats = await fetchGermanyStatesGeo();
     }
     if (scenarioId === '1861') {
       statusCb('Fetching official 10m US state borders (Union vs. Confederacy)...');
@@ -2153,7 +2312,28 @@
         rasterizeRings2x(collectFeatureRings(LABRADOR_NFLD_POLY), nfldId, rawVec, canSet, null);
       }
     } else if (scenarioId === '1861') {
-      // A. Official 10m US States: Exact 11-state Confederacy + Union + Russian Alaska + Hawaii
+      // A. Official 10m US States: Exact 11-state Confederacy + Union + Russian Alaska + Kingdom of Hawaii
+      const usId = getOrCreateId('United States');
+      const csaId = getOrCreateId('Confederate States');
+      const rusId = getOrCreateId('Russian Empire');
+      const hawId = getOrCreateId('Kingdom of Hawaii');
+
+      if (usStatesGeo && Array.isArray(usStatesGeo.features) && usId >= 0 && csaId >= 0) {
+        for (let i = 0; i < usStatesGeo.features.length; i++) {
+          const sf = usStatesGeo.features[i];
+          if (!sf || !sf.geometry) continue;
+          const fips = String(sf.id).padStart(2, '0');
+          if (parseInt(fips, 10) > 56) continue; // Skip non-state overseas territories
+          let tId = usId;
+          if (fips === '02' && rusId >= 0) tId = rusId; // Russian Alaska (until 1867)
+          else if (fips === '15' && hawId >= 0) tId = hawId; // Kingdom of Hawaii (until 1898)
+          else if (CSA_FIPS_1861.has(fips)) tId = csaId;
+          rasterizeRings2x(collectFeatureRings(normalizeGeoFeatureWinding(sf)), tId, rawVec, null, null);
+        }
+      } else {
+        applyOverlayList(FALLBACK_1861_US);
+      }
+
       // B. 1861 Canadian Colonies (Official Natural Resources Canada polygons -> zero border gore!)
       if (canadaProvFeats && canadaProvFeats.length > 0) {
         const canIds = new Set(CANADA_1861_TARGETS.map(n => nameToId.get(n)).filter(v => v !== undefined));
@@ -2163,8 +2343,8 @@
           'new brunswick': 'New Brunswick',
           'prince edward island': 'Prince Edward Island',
           'british columbia': 'British Columbia',
-          'ontario': 'Canada West',
-          'quebec': 'Canada East',
+          'ontario': 'Upper Canada',
+          'quebec': 'Lower Canada',
           'manitoba': "Rupert's Land",
           'saskatchewan': "Rupert's Land",
           'alberta': "Rupert's Land",
@@ -2182,12 +2362,28 @@
             rasterizeRings2x(collectFeatureRings(normalizeGeoFeatureWinding(pf)), tId, rawVec, canIds, null);
           }
         }
-        // Apply historical 1861 watershed splits cleanly inside Ontario, Quebec, Alberta & BC
+        // Apply historical 1861 watershed splits + sweep Great Lakes / St. Lawrence NRC-to-50m shoreline rim
         applyOverlayList([
+          // Sweep Canadian Great Lakes bed from North-Western Territory into Upper Canada
+          {
+            target: 'Upper Canada',
+            onlyOver: ['North-Western Territory', "Rupert's Land"],
+            feature: polyFeat([
+              [-95.5, 49.0], [-74.3, 45.3], [-74.3, 41.4], [-84.0, 41.4], [-95.5, 46.8], [-95.5, 49.0]
+            ])
+          },
+          // Sweep St. Lawrence corridor rim from North-Western Territory into Lower Canada
+          {
+            target: 'Lower Canada',
+            onlyOver: ['North-Western Territory'],
+            feature: polyFeat([
+              [-76.0, 46.5], [-61.0, 51.0], [-61.0, 47.0], [-74.5, 44.8], [-76.0, 46.5]
+            ])
+          },
           // Northern Ontario (Hudson Bay watershed) -> Rupert's Land
           {
             target: "Rupert's Land",
-            onlyOver: ['Canada West'],
+            onlyOver: ['Upper Canada'],
             feature: polyFeat([
               [-96.0, 58.0], [-78.0, 58.0], [-78.0, 48.2], [-80.2, 48.1], [-83.0, 48.5],
               [-85.5, 49.0], [-88.2, 49.3], [-90.8, 49.0], [-93.5, 49.4], [-96.0, 49.6], [-96.0, 58.0]
@@ -2196,7 +2392,7 @@
           // Northern Quebec (Ungava / James Bay watershed) -> Rupert's Land
           {
             target: "Rupert's Land",
-            onlyOver: ['Canada East'],
+            onlyOver: ['Lower Canada'],
             feature: polyFeat([
               [-80.0, 63.5], [-63.0, 63.5], [-63.0, 51.6], [-66.5, 51.4],
               [-70.2, 50.2], [-73.5, 49.1], [-76.8, 48.5], [-80.0, 48.2], [-80.0, 63.5]
@@ -2225,7 +2421,74 @@
         applyOverlayList(OVERLAYS_1861_CANADA);
       }
 
-      // C. Fractured Europe & Global Historical Realms
+      // C. 1860s German Confederation — Official Vector Bundesländer Polygons (crisp real river/state borders!)
+      if (germanyStateFeats && germanyStateFeats.length > 0) {
+        const prussiaId = nameToId.get('Kingdom of Prussia');
+        const gerOnly = prussiaId !== undefined ? new Set([prussiaId]) : null;
+        const gerStateMap = {
+          'bayern': 'Kingdom of Bavaria',
+          'bavaria': 'Kingdom of Bavaria',
+          'sachsen': 'Kingdom of Saxony',
+          'saxony': 'Kingdom of Saxony',
+          'niedersachsen': 'Kingdom of Hanover',
+          'lower saxony': 'Kingdom of Hanover',
+          'bremen': 'Kingdom of Hanover',
+          'hessen': 'Hesse',
+          'hesse': 'Hesse',
+          'thüringen': 'Thuringia',
+          'thuringia': 'Thuringia',
+          'mecklenburg-vorpommern': 'Mecklenburg',
+          'schleswig-holstein': 'Denmark',
+          'hamburg': 'Denmark',
+          'baden-württemberg': 'Kingdom of Württemberg',
+          'baden-wuerttemberg': 'Kingdom of Württemberg'
+        };
+        for (let i = 0; i < germanyStateFeats.length; i++) {
+          const gf = germanyStateFeats[i];
+          const gName = normalizePropStr(
+            gf && gf.properties && (gf.properties.name || gf.properties.NAME_1 || gf.properties.GEN)
+          ).toLowerCase();
+          const targetName = gerStateMap[gName];
+          if (!targetName) continue;
+          const tId = getOrCreateId(targetName);
+          if (tId >= 0) {
+            rasterizeRings2x(collectFeatureRings(normalizeGeoFeatureWinding(gf)), tId, rawVec, gerOnly, null);
+          }
+        }
+        // Refine 1861 historical borders inside Mecklenburg-Vorpommern & Baden-Württemberg
+        applyOverlayList([
+          // Western Pomerania (Vorpommern east of 12.65°E, incl. Rügen) belongs to Kingdom of Prussia
+          {
+            target: 'Kingdom of Prussia',
+            onlyOver: ['Mecklenburg'],
+            feature: polyFeat([
+              [12.55, 54.8], [14.6, 54.8], [14.6, 53.1], [12.95, 53.35], [12.55, 54.1], [12.55, 54.8]
+            ])
+          },
+          // Carve Grand Duchy of Baden cleanly out of western Baden-Württemberg along the Black Forest / Neckar crest
+          {
+            target: 'Kingdom of Baden',
+            onlyOver: ['Kingdom of Württemberg'],
+            feature: polyFeat([
+              [7.2, 49.9], [9.82, 49.82], [9.45, 49.42], [9.18, 49.18], [8.85, 48.94],
+              [8.56, 48.68], [8.38, 48.35], [8.48, 48.02], [8.92, 47.76], [9.42, 47.60],
+              [9.42, 47.35], [7.2, 47.35], [7.2, 49.9]
+            ])
+          },
+          // Bavarian Palatinate (Pfalz on the west bank of the Rhine south of 49.75°N) -> Kingdom of Bavaria
+          {
+            target: 'Kingdom of Bavaria',
+            onlyOver: ['Kingdom of Prussia'],
+            feature: polyFeat([
+              [7.12, 49.68], [8.48, 49.72], [8.50, 48.92], [7.35, 48.95], [7.12, 49.25], [7.12, 49.68]
+            ])
+          }
+        ]);
+      } else {
+        applyOverlayList(OVERLAYS_1861_GERMANY_FALLBACK);
+      }
+
+      // D. Remaining 1861 Europe (Prussia East/Silesia, Austria Galicia/Transylvania/Venetia+South Tyrol, Papal States, Balkans) & World
       applyOverlayList(OVERLAYS_1861_EUROPE);
       applyOverlayList(OVERLAYS_1861_WORLD);
     }
@@ -2487,6 +2750,9 @@
     if (snapshot2026) return;
 
     COUNTRY_DEFS.forEach(def => {
+      if (def.name && def.name.toLowerCase().includes('tanzania')) {
+        def.name = 'Tanzania';
+      }
       const info = { canonicalName: def.name, capital: def.capital, coords: def.coords };
       capital2026ByName.set(def.name.toLowerCase(), info);
       if (def.altNames) {
@@ -2875,7 +3141,7 @@
     rebindStaticButtons();
 
     window.FRONTLINES_SCENARIOS = {
-      version: 6,
+      version: 7,
       getCurrentId() { return currentScenarioId; },
       list() { return Object.keys(SCENARIO_META); },
       switchTo: switchScenario
