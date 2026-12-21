@@ -1,5 +1,5 @@
 // =============================================================================
-// FRONTLINES: WORLD 3D — HISTORICAL START DATES ENGINE (scenarios.js v5)
+// FRONTLINES: WORLD 3D — HISTORICAL START DATES ENGINE (scenarios.js v6)
 // Adds 4 playable world eras at full 2880×1440 HD vector resolution with
 // Option B Vassals (major dominions & colonies as Vassals, small colonies merged):
 //   • 2026 — Modern World (Default, 196 countries)
@@ -72,11 +72,14 @@
     'Dominion of Canada': '#e34949',
     'Newfoundland & Labrador': '#e86b88',
     'Greenland': '#70c4e8',
+    'Mesopotamia': '#cc607c',
     'Muscat & Oman': '#c45e78',
     'Trucial States': '#d46b88',
+    'Trucial Oman': '#d46b88',
     'Mandatory Palestine': '#cf5c78',
     'Transjordan': '#d97288',
     'Aden': '#cc5572',
+    'Tuareg': '#78c992',
     'Confederate States': '#9ba6b8',
     'United States': '#2b82eb',
     'British Empire': '#e6456c',
@@ -162,11 +165,14 @@
     'Dominion of Canada': ['Ottawa', -75.70, 45.42],
     'Newfoundland & Labrador': ["St. John's", -52.71, 47.56],
     'Greenland': ['Nuuk', -51.72, 64.18],
+    'Mesopotamia': ['Baghdad', 44.37, 33.31],
     'Muscat & Oman': ['Muscat', 58.41, 23.59],
     'Trucial States': ['Abu Dhabi', 54.37, 24.45],
+    'Trucial Oman': ['Abu Dhabi', 54.37, 24.45],
     'Mandatory Palestine': ['Jerusalem', 35.21, 31.78],
     'Transjordan': ['Amman', 35.93, 31.95],
     'Aden': ['Aden', 45.03, 12.79],
+    'Tuareg': ['Tamanrasset', 5.52, 22.78],
     'Confederate States': ['Richmond', -77.43, 37.54],
     'British Empire': ['London', -0.13, 51.51],
     'British North America': ['Ottawa', -75.70, 45.42],
@@ -484,6 +490,7 @@
         'Greece': 55,
         'Montenegro': 25,
         'Bhutan': 22,
+        'Mesopotamia': 55,
         'Muscat & Oman': 26,
         'Trucial States': 24,
         'Qatar': 18,
@@ -530,9 +537,9 @@
         'ceylon': 'United Kingdom',
         'british ceylon': 'United Kingdom',
         'sri lanka': 'United Kingdom',
-        'iraq': 'United Kingdom',
-        'kingdom of iraq': 'United Kingdom',
-        'mesopotamia': 'United Kingdom',
+        'iraq': 'Mesopotamia',
+        'kingdom of iraq': 'Mesopotamia',
+        'mesopotamia': 'Mesopotamia',
         'india': 'British Raj',
         'british india': 'British Raj',
         'british raj': 'British Raj',
@@ -572,6 +579,12 @@
         'republic of china': 'Republic of China',
         'nationalist china': 'Republic of China',
         'chinese republic': 'Republic of China',
+        'chinese warlords': 'Republic of China',
+        'chinese warlord': 'Republic of China',
+        'warlord china': 'Republic of China',
+        'sinkiang': 'Republic of China',
+        'xinjiang': 'Republic of China',
+        'inner mongolia': 'Republic of China',
         'kuomintang': 'Republic of China',
         'kmt': 'Republic of China',
         'communist china': 'Republic of China',
@@ -600,9 +613,27 @@
         'syria': 'Free France',
         'lebanon': 'Free France',
         'belgian congo': 'Belgium',
+        'ruanda-urundi': 'Belgium',
+        'rwanda': 'Belgium',
+        'burundi': 'Belgium',
         'ethiopia': 'United Kingdom',
         'abyssinia': 'United Kingdom',
         'italian east africa': 'United Kingdom',
+        'italian somaliland': 'United Kingdom',
+        'british somaliland': 'United Kingdom',
+        'somalia': 'United Kingdom',
+        'somaliland': 'United Kingdom',
+        'eritrea': 'United Kingdom',
+        'kenya': 'United Kingdom',
+        'uganda': 'United Kingdom',
+        'tanganyika': 'United Kingdom',
+        'tanzania': 'United Kingdom',
+        'malawi': 'United Kingdom',
+        'nyasaland': 'United Kingdom',
+        'northern rhodesia': 'United Kingdom',
+        'southern rhodesia': 'United Kingdom',
+        'zambia': 'United Kingdom',
+        'zimbabwe': 'United Kingdom',
         'bhutan': 'Bhutan',
         'oman': 'Muscat & Oman',
         'muscat and oman': 'Muscat & Oman',
@@ -615,6 +646,7 @@
         'kuwait': 'Kuwait',
         'palestine': 'Mandatory Palestine',
         'mandatory palestine': 'Mandatory Palestine',
+        'mandatory palestine (gb)': 'Mandatory Palestine',
         'transjordan': 'Transjordan',
         'jordan': 'Transjordan',
         'yemen': 'Yemen',
@@ -636,6 +668,7 @@
         { vassal: 'New Zealand', overlord: 'United Kingdom' },
         { vassal: 'South Africa', overlord: 'United Kingdom' },
         { vassal: 'Egypt', overlord: 'United Kingdom' },
+        { vassal: 'Mesopotamia', overlord: 'United Kingdom' },
         { vassal: 'Muscat & Oman', overlord: 'United Kingdom' },
         { vassal: 'Trucial States', overlord: 'United Kingdom' },
         { vassal: 'Qatar', overlord: 'United Kingdom' },
@@ -674,9 +707,12 @@
       },
       world50mStamps: [
         { target: 'Free France', isos: ['148', '140', '120', '178', '266', '768', '760', '422'] },
-        { target: 'Belgium', isos: ['180', '646'] },
+        { target: 'Belgium', isos: ['180', '646', '108'] },
         { target: 'Vichy France', isos: ['262'] },
-        { target: 'United Kingdom', isos: ['454', '108', '231', '232', '706', '368', '144'], names: ['somaliland'] },
+        { target: 'Portugal', isos: ['508'] },
+        { target: 'United Kingdom', isos: ['454', '231', '232', '706', '404', '800', '834', '894', '716', '144'], names: ['somaliland'] },
+        { target: 'Egypt', isos: ['818'] },
+        { target: 'Mesopotamia', isos: ['368'] },
         { target: 'Iran', isos: ['364'] },
         { target: 'Kuwait', isos: ['414'] },
         { target: 'Qatar', isos: ['634'] },
@@ -720,7 +756,7 @@
             'United States', 'United Kingdom', 'Soviet Union', 'Republic of China',
             'Free France', 'Belgium', 'Dominion of Canada', 'Newfoundland & Labrador',
             'Greenland', 'Iceland', 'British Raj', 'Bhutan', 'Australia', 'New Zealand',
-            'South Africa', 'Egypt', 'Muscat & Oman', 'Trucial States', 'Qatar',
+            'South Africa', 'Egypt', 'Mesopotamia', 'Muscat & Oman', 'Trucial States', 'Qatar',
             'Kuwait', 'Mandatory Palestine', 'Transjordan', 'Yemen', 'Aden',
             'Brazil', 'Mexico', 'Mongolia'
           ]
@@ -794,6 +830,8 @@
         'Persia': 95,
         'Emirate of Nejd': 44,
         'Emirate of Jabal Shammar': 38,
+        'Trucial Oman': 26,
+        'Tuareg': 30,
         'Khanate of Khiva': 38,
         'Emirate of Bukhara': 46,
         'Khanate of Kokand': 42,
@@ -905,6 +943,12 @@
         'norway': 'Sweden-Norway',
         'oman': 'Muscat & Oman',
         'muscat and oman': 'Muscat & Oman',
+        'arabia': 'Trucial Oman',
+        'trucial states': 'Trucial Oman',
+        'trucial oman': 'Trucial Oman',
+        'united arab emirates': 'Trucial Oman',
+        'qatar': 'Trucial Oman',
+        'bahrain': 'Trucial Oman',
         'iceland': 'Denmark',
         'greenland': 'Denmark'
       },
@@ -924,6 +968,7 @@
         { vassal: 'New Zealand', overlord: 'British Empire' },
         { vassal: 'Cape Colony', overlord: 'British Empire' },
         { vassal: 'Aden', overlord: 'British Empire' },
+        { vassal: 'Trucial Oman', overlord: 'British Empire' },
         { vassal: 'Grand Duchy of Finland', overlord: 'Russian Empire' },
         { vassal: 'French Algeria', overlord: 'French Empire' },
         { vassal: 'Khedivate of Egypt', overlord: 'Ottoman Empire' },
@@ -972,7 +1017,7 @@
         { target: 'Kingdom of Prussia', isos: ['276'] },
         { target: 'Austrian Empire', isos: ['040', '203', '703', '348', '705', '191'] },
         { target: 'Kingdom of Italy', isos: ['380'] },
-        { target: 'Ottoman Empire', isos: ['792', '100', '807', '008', '070', '300', '196', '760', '422', '368', '400', '376', '275', '434'] },
+        { target: 'Ottoman Empire', isos: ['792', '100', '807', '008', '070', '300', '196', '760', '422', '368', '414', '400', '376', '275', '434'], names: ['kosovo'] },
         { target: 'United Principalities', isos: ['642'] },
         { target: 'Principality of Serbia', isos: ['688'] },
         { target: 'Montenegro', isos: ['499'] },
@@ -980,11 +1025,14 @@
         { target: 'Khedivate of Egypt', isos: ['818', '729', '728'] },
         { target: 'Morocco', isos: ['504'] },
         { target: 'Emirate of Nejd', isos: ['682'] },
+        { target: 'Trucial Oman', isos: ['784', '634', '048'] },
         { target: 'Muscat & Oman', isos: ['512'] },
         { target: 'Yemen', isos: ['887'] },
         { target: 'Persia', isos: ['364'] },
         { target: 'Afghanistan', isos: ['004'] },
-        { target: 'Emirate of Bukhara', isos: ['860', '795', '762', '417'] },
+        { target: 'Khanate of Khiva', isos: ['795'] },
+        { target: 'Emirate of Bukhara', isos: ['860', '762'] },
+        { target: 'Khanate of Kokand', isos: ['417'] },
         { target: 'British Raj', isos: ['356', '586', '050', '144'] },
         { target: 'Konbaung Burma', isos: ['104'] },
         { target: 'Siam', isos: ['764', '418', '116'] },
@@ -1025,7 +1073,7 @@
             'New Brunswick', 'Prince Edward Island', 'Newfoundland',
             'British Columbia', 'Vancouver Island', "Rupert's Land",
             'North-Western Territory', 'British Raj', 'Australia',
-            'New Zealand', 'Cape Colony', 'Aden'
+            'New Zealand', 'Cape Colony', 'Aden', 'Trucial Oman'
           ]
         },
         {
@@ -1091,7 +1139,38 @@
     return feat;
   }
 
-  // Exact 1927 Privy Council Newfoundland & Labrador boundary (flat 52°N line + Torngat watershed)
+  // Normalizes any external GeoJSON Polygon / MultiPolygon (e.g. RFC 7946 CCW) to D3 spherical winding
+  function normalizeGeoFeatureWinding(feat) {
+    if (!feat || !feat.geometry) return feat;
+    const g = feat.geometry;
+    if (g.type === 'Polygon' && Array.isArray(g.coordinates)) {
+      if (d3.geoArea(feat) > Math.PI * 2) {
+        return {
+          type: 'Feature',
+          properties: feat.properties,
+          geometry: { type: 'Polygon', coordinates: g.coordinates.map(r => r.slice().reverse()) }
+        };
+      }
+      return feat;
+    }
+    if (g.type === 'MultiPolygon' && Array.isArray(g.coordinates)) {
+      const fixedPolys = g.coordinates.map(polyCoords => {
+        const sub = { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: polyCoords } };
+        if (d3.geoArea(sub) > Math.PI * 2) {
+          return polyCoords.map(r => r.slice().reverse());
+        }
+        return polyCoords;
+      });
+      return {
+        type: 'Feature',
+        properties: feat.properties,
+        geometry: { type: 'MultiPolygon', coordinates: fixedPolys }
+      };
+    }
+    return feat;
+  }
+
+  // Exact 1927 Privy Council Newfoundland & Labrador boundary (fallback if NRC provincial GeoJSON is offline)
   const LABRADOR_NFLD_POLY = polyFeat([
     [-64.62, 60.45], [-64.85, 59.40], [-64.55, 58.60], [-64.20, 57.85],
     [-63.95, 57.15], [-64.55, 56.35], [-65.40, 55.60], [-66.35, 55.15],
@@ -1217,6 +1296,17 @@
         [108.4, 20.3], [111.4, 20.3], [111.4, 17.9], [108.4, 17.9], [108.4, 20.3]
       ])
     },
+    // 8C. Empire of Manchukuo (Japanese Vassal — Manchuria & Jehol; Korea is re-stamped Japanese right after)
+    {
+      target: 'Manchukuo',
+      exclude: ['Soviet Union', 'Mongolia'],
+      feature: polyFeat([
+        [115.6, 49.9], [119.5, 53.6], [126.8, 53.6], [131.5, 48.8], [135.4, 48.5],
+        [133.8, 45.0], [131.2, 42.4], [129.6, 42.9], [128.0, 41.8], [126.1, 41.2],
+        [124.3, 39.8], [121.4, 38.6], [119.75, 40.0], [117.6, 40.6], [116.1, 41.8],
+        [117.6, 43.8], [119.6, 46.5], [115.6, 47.6], [115.6, 49.9]
+      ])
+    },
     // 9. Aden Protectorate (UK Vassal carved from South/East Yemen)
     {
       target: 'Aden',
@@ -1235,11 +1325,13 @@
         [146.0, -6.8], [140.8, -5.2], [140.8, -1.0]
       ])
     },
-    // 11. Dominion of Newfoundland & Labrador (UK Vassal with exact 1927 border)
+    // 11. East Africa & Malawi border-sliver cleanup (clears any leftover Italian or Malawi dots)
     {
-      target: 'Newfoundland & Labrador',
-      onlyOver: ['Dominion of Canada', 'United Kingdom'],
-      feature: LABRADOR_NFLD_POLY
+      target: 'United Kingdom',
+      onlyOver: ['Kingdom of Italy', 'Malawi'],
+      feature: polyFeat([
+        [31.0, 18.5], [52.0, 18.5], [52.0, -18.0], [31.0, -18.0], [31.0, 18.5]
+      ])
     }
   ];
 
@@ -1372,7 +1464,7 @@
     // 5. Ottoman Kosovo & Southern Serbia (Serbia in 1861 only extended down to ~43.3°N)
     {
       target: 'Ottoman Empire',
-      onlyOver: ['Principality of Serbia'],
+      onlyOver: ['Principality of Serbia', 'Kingdom of Greece'],
       feature: polyFeat([
         [19.5, 43.45], [22.9, 43.45], [22.9, 41.7], [19.5, 41.7], [19.5, 43.45]
       ])
@@ -1494,35 +1586,55 @@
         [40.0, 14.5], [34.5, 27.5], [34.5, 29.5]
       ])
     },
-    // Emirate of Jabal Shammar (Northern/Central Arabia — Ha'il)
+    // Emirate of Jabal Shammar (Northern/Central Arabia — reaches all the way to the Ottoman Jordan/Iraq border)
     {
       target: 'Emirate of Jabal Shammar',
       onlyOver: ['Emirate of Nejd'],
       feature: polyFeat([
-        [37.2, 31.6], [44.8, 29.8], [45.0, 26.2], [40.0, 25.8], [37.2, 28.5], [37.2, 31.6]
+        [35.2, 32.8], [45.2, 32.2], [45.0, 26.2], [40.0, 25.8], [36.8, 28.5], [35.2, 32.8]
       ])
     },
-    // British Aden (South Yemen protectorate)
+    // British Aden Protectorate (Southern & Eastern Yemen — matches full Aden Protectorate coast)
     {
       target: 'Aden',
       onlyOver: ['Yemen'],
       feature: polyFeat([
-        [43.4, 12.6], [45.8, 13.6], [47.2, 14.8], [47.2, 12.2], [43.4, 12.6]
+        [43.4, 12.6], [44.8, 13.7], [46.0, 14.5], [47.2, 16.0], [53.2, 19.0],
+        [54.2, 16.0], [49.0, 13.5], [44.5, 12.2], [43.4, 12.6]
       ])
     },
-    // Central Asian Khanates (independent in 1861 before Russian conquest)
+    // Sweep any residual Gulf 'Arabia' pixels into Trucial Oman
+    {
+      target: 'Trucial Oman',
+      onlyOver: ['Arabia'],
+      feature: polyFeat([
+        [50.0, 27.0], [57.0, 27.0], [57.0, 22.0], [50.0, 22.0], [50.0, 27.0]
+      ])
+    },
+    // Central Asian Khanates (organic curved borders along the Aral Sea, Amu Darya, Syr Darya & Fergana Valley)
     {
       target: 'Khanate of Khiva',
       onlyOver: ['Emirate of Bukhara', 'Russian Empire'],
       feature: polyFeat([
-        [52.5, 44.5], [62.2, 44.5], [62.2, 39.2], [53.0, 38.0], [52.5, 44.5]
+        [53.2, 41.2], [54.2, 42.6], [55.8, 43.8], [58.0, 44.3], [59.8, 44.1],
+        [61.2, 43.3], [61.9, 42.0], [61.6, 40.9], [60.6, 40.1], [59.5, 39.2],
+        [57.2, 39.6], [54.6, 40.3], [53.2, 41.2]
+      ])
+    },
+    {
+      target: 'Emirate of Bukhara',
+      onlyOver: ['Khanate of Khiva'],
+      feature: polyFeat([
+        [61.4, 40.6], [63.5, 39.8], [66.6, 37.2], [63.2, 36.4], [61.8, 37.8], [61.4, 40.6]
       ])
     },
     {
       target: 'Khanate of Kokand',
       onlyOver: ['Emirate of Bukhara', 'Russian Empire'],
       feature: polyFeat([
-        [67.5, 43.6], [79.0, 43.2], [77.5, 39.2], [68.8, 39.4], [67.5, 43.6]
+        [65.8, 42.3], [67.4, 43.3], [69.6, 43.7], [71.8, 43.4], [74.4, 43.3],
+        [76.8, 43.2], [79.2, 42.5], [77.5, 40.2], [73.6, 39.5], [71.2, 39.7],
+        [69.4, 40.1], [68.4, 40.8], [67.0, 41.4], [65.8, 42.3]
       ])
     },
     // Taiping Heavenly Kingdom (1851–1864 peak around Nanjing & Lower Yangtze)
@@ -1534,12 +1646,21 @@
         [117.2, 27.6], [115.4, 29.6], [115.6, 31.9]
       ])
     },
-    // French Algeria (Northern/Coastal Algeria — French Empire Vassal)
+    // French Algeria: clip southern Saharan panhandle below the Saharan Atlas into independent Tuareg
+    {
+      target: 'Tuareg',
+      onlyOver: ['French Algeria', 'French Empire'],
+      feature: polyFeat([
+        [-8.8, 33.4], [-2.0, 33.4], [1.2, 33.1], [4.5, 32.8], [8.8, 33.2],
+        [12.0, 33.2], [12.0, 18.0], [-8.8, 18.0], [-8.8, 33.4]
+      ])
+    },
+    // Keep Mediterranean coastal Tell & High Plateaux cleanly under French Algeria
     {
       target: 'French Algeria',
-      onlyOver: ['French Empire', 'French Algeria'],
+      onlyOver: ['Tuareg', 'French Empire', 'French Algeria'],
       feature: polyFeat([
-        [-2.5, 37.5], [8.8, 37.5], [8.5, 33.2], [-1.5, 32.5], [-2.5, 37.5]
+        [-2.3, 37.3], [8.7, 37.3], [8.6, 33.2], [4.5, 32.8], [1.2, 33.1], [-2.0, 33.4], [-2.3, 37.3]
       ])
     },
     // Boer Republics in Southern Africa (Transvaal & Orange Free State)
@@ -1617,6 +1738,20 @@
       return [];
     }
     return topojson.feature(world, world.objects.countries).features || [];
+  }
+
+  // Official Natural Resources Canada provincial vector polygons (exact Labrador, Maritimes, BC, ON, QC)
+  async function fetchCanadaProvincesGeo() {
+    try {
+      const geo = await fetchCachedJson('canada-provinces-geo', [
+        'https://cdn.jsdelivr.net/gh/nshiab/simple-data-analysis@main/test/geodata/files/CanadianProvincesAndTerritories.json',
+        'https://raw.githubusercontent.com/nshiab/simple-data-analysis/main/test/geodata/files/CanadianProvincesAndTerritories.json'
+      ]);
+      if (geo && Array.isArray(geo.features)) return geo.features;
+    } catch (e) {
+      console.warn('[Frontlines Scenarios] Canada provincial GeoJSON fallback active:', e);
+    }
+    return null;
   }
 
   const hiProj = d3.geoEquirectangular()
@@ -1739,6 +1874,8 @@
     const rawName = normalizePropStr(props && (props.NAME || props.name));
     const rawSubj = normalizePropStr(props && (props.SUBJECTO || props.subjecto));
     const lowerName = rawName.toLowerCase();
+    // Strip trailing colonial parenthetical tags like "(GB)", "(UK)", "(F)", "(IT)", "(B)" for clean matching
+    const cleanLowerName = lowerName.replace(/\s*\([^)]*\)\s*$/, '').trim();
     const lowerSubj = rawSubj.toLowerCase();
 
     if (!rawName && !rawSubj) return null;
@@ -1756,15 +1893,22 @@
     if (lowerName && meta.nameAliases && meta.nameAliases[lowerName]) {
       return meta.nameAliases[lowerName];
     }
+    if (cleanLowerName && meta.nameAliases && meta.nameAliases[cleanLowerName]) {
+      return meta.nameAliases[cleanLowerName];
+    }
 
     // Check if NAME is already an explicit Option B Vassal or Bloc member
     if (rawName) {
-      const isExplicitVassal = (meta.vassals || []).some(v => v.vassal.toLowerCase() === lowerName);
+      const isExplicitVassal = (meta.vassals || []).some(
+        v => v.vassal.toLowerCase() === lowerName || v.vassal.toLowerCase() === cleanLowerName
+      );
       if (isExplicitVassal) {
-        return meta.vassals.find(v => v.vassal.toLowerCase() === lowerName).vassal;
+        return meta.vassals.find(
+          v => v.vassal.toLowerCase() === lowerName || v.vassal.toLowerCase() === cleanLowerName
+        ).vassal;
       }
       for (const b of (meta.blocs || [])) {
-        const hit = b.members.find(m => m.toLowerCase() === lowerName);
+        const hit = b.members.find(m => m.toLowerCase() === lowerName || m.toLowerCase() === cleanLowerName);
         if (hit) return hit;
       }
     }
@@ -1821,6 +1965,11 @@
     const baseGeo = await fetchHistoricalBasemap(meta.geojsonFile);
 
     let usStatesGeo = null;
+    let canadaProvFeats = null;
+    if (scenarioId === '1942' || scenarioId === '1861') {
+      statusCb('Fetching official Canadian provincial vector borders...');
+      canadaProvFeats = await fetchCanadaProvincesGeo();
+    }
     if (scenarioId === '1861') {
       statusCb('Fetching official 10m US state borders (Union vs. Confederacy)...');
       try {
@@ -1969,39 +2118,114 @@
       applyOverlayList(OVERLAYS_1960);
     } else if (scenarioId === '1942') {
       applyOverlayList(OVERLAYS_1942);
-    } else if (scenarioId === '1861') {
-      // A. Official 10m US States: Exact 11-state Confederacy + Union + Russian Alaska + Hawaii
-      if (usStatesGeo && Array.isArray(usStatesGeo.features)) {
-        const unionId = getOrCreateId('United States');
-        const csaId = getOrCreateId('Confederate States');
-        const rusId = getOrCreateId('Russian Empire');
-        const hawId = getOrCreateId('Kingdom of Hawaii');
 
-        for (let i = 0; i < usStatesGeo.features.length; i++) {
-          const st = usStatesGeo.features[i];
-          if (!st || !st.geometry) continue;
-          const fips = String(st.id != null ? st.id : '').padStart(2, '0');
-          let targetId = unionId;
-          if (CSA_FIPS_1861.has(fips)) targetId = csaId;
-          else if (fips === '02') targetId = rusId;
-          else if (fips === '15') targetId = hawId;
-          if (targetId >= 0) {
-            rasterizeRings2x(collectFeatureRings(st), targetId, rawVec, null, null);
+      // Re-stamp Natural Earth 50m Korea (408, 410) as Empire of Japan so Manchukuo's Yalu/Tumen border is razor-sharp
+      try {
+        const world50mFeats = await fetchWorld50mFeatures();
+        const jpId = getOrCreateId('Empire of Japan');
+        if (jpId >= 0) {
+          for (let i = 0; i < world50mFeats.length; i++) {
+            const f = world50mFeats[i];
+            const iso = f && f.id != null ? String(f.id).padStart(3, '0') : '';
+            if (iso === '408' || iso === '410') {
+              rasterizeRings2x(collectFeatureRings(f), jpId, rawVec, null, null);
+            }
           }
         }
-      } else {
-        for (let i = 0; i < FALLBACK_1861_US.length; i++) {
-          const ov = FALLBACK_1861_US[i];
-          const tId = getOrCreateId(ov.target);
-          const onlySet = new Set(ov.onlyOver.map(n => nameToId.get(n)).filter(v => v !== undefined));
-          if (tId >= 0 && onlySet.size > 0) {
-            rasterizeRings2x(collectFeatureRings(ov.feature), tId, rawVec, onlySet, null);
+      } catch (e) { /* ignore */ }
+
+      // Exact official Natural Resources Canada border for Newfoundland & Labrador (1942 UK Vassal)
+      const nfldId = getOrCreateId('Newfoundland & Labrador');
+      const canSet = new Set(['Dominion of Canada', 'United Kingdom'].map(n => nameToId.get(n)).filter(v => v !== undefined));
+      let stampedNfld = false;
+      if (canadaProvFeats && nfldId >= 0 && canSet.size > 0) {
+        for (let i = 0; i < canadaProvFeats.length; i++) {
+          const pf = canadaProvFeats[i];
+          const pName = normalizePropStr(pf && pf.properties && (pf.properties.nameEnglish || pf.properties.PRENAME || pf.properties.name)).toLowerCase();
+          if (pName.includes('newfoundland')) {
+            rasterizeRings2x(collectFeatureRings(normalizeGeoFeatureWinding(pf)), nfldId, rawVec, canSet, null);
+            stampedNfld = true;
+            break;
           }
         }
       }
+      if (!stampedNfld && nfldId >= 0 && canSet.size > 0) {
+        rasterizeRings2x(collectFeatureRings(LABRADOR_NFLD_POLY), nfldId, rawVec, canSet, null);
+      }
+    } else if (scenarioId === '1861') {
+      // A. Official 10m US States: Exact 11-state Confederacy + Union + Russian Alaska + Hawaii
+      // B. 1861 Canadian Colonies (Official Natural Resources Canada polygons -> zero border gore!)
+      if (canadaProvFeats && canadaProvFeats.length > 0) {
+        const canIds = new Set(CANADA_1861_TARGETS.map(n => nameToId.get(n)).filter(v => v !== undefined));
+        const provTargetMap = {
+          'newfoundland and labrador': 'Newfoundland',
+          'nova scotia': 'Nova Scotia',
+          'new brunswick': 'New Brunswick',
+          'prince edward island': 'Prince Edward Island',
+          'british columbia': 'British Columbia',
+          'ontario': 'Canada West',
+          'quebec': 'Canada East',
+          'manitoba': "Rupert's Land",
+          'saskatchewan': "Rupert's Land",
+          'alberta': "Rupert's Land",
+          'yukon': 'North-Western Territory',
+          'northwest territories': 'North-Western Territory',
+          'nunavut': 'North-Western Territory'
+        };
+        for (let i = 0; i < canadaProvFeats.length; i++) {
+          const pf = canadaProvFeats[i];
+          const pName = normalizePropStr(pf && pf.properties && (pf.properties.nameEnglish || pf.properties.PRENAME || pf.properties.name)).toLowerCase();
+          const targetName = provTargetMap[pName];
+          if (!targetName) continue;
+          const tId = getOrCreateId(targetName);
+          if (tId >= 0 && canIds.size > 0) {
+            rasterizeRings2x(collectFeatureRings(normalizeGeoFeatureWinding(pf)), tId, rawVec, canIds, null);
+          }
+        }
+        // Apply historical 1861 watershed splits cleanly inside Ontario, Quebec, Alberta & BC
+        applyOverlayList([
+          // Northern Ontario (Hudson Bay watershed) -> Rupert's Land
+          {
+            target: "Rupert's Land",
+            onlyOver: ['Canada West'],
+            feature: polyFeat([
+              [-96.0, 58.0], [-78.0, 58.0], [-78.0, 48.2], [-80.2, 48.1], [-83.0, 48.5],
+              [-85.5, 49.0], [-88.2, 49.3], [-90.8, 49.0], [-93.5, 49.4], [-96.0, 49.6], [-96.0, 58.0]
+            ])
+          },
+          // Northern Quebec (Ungava / James Bay watershed) -> Rupert's Land
+          {
+            target: "Rupert's Land",
+            onlyOver: ['Canada East'],
+            feature: polyFeat([
+              [-80.0, 63.5], [-63.0, 63.5], [-63.0, 51.6], [-66.5, 51.4],
+              [-70.2, 50.2], [-73.5, 49.1], [-76.8, 48.5], [-80.0, 48.2], [-80.0, 63.5]
+            ])
+          },
+          // Northwestern Alberta (Peace/Athabasca basin) -> North-Western Territory
+          {
+            target: 'North-Western Territory',
+            onlyOver: ["Rupert's Land"],
+            feature: polyFeat([
+              [-121.0, 60.5], [-109.5, 60.5], [-109.5, 56.8], [-112.5, 55.2],
+              [-116.0, 54.4], [-119.5, 53.6], [-121.0, 53.6], [-121.0, 60.5]
+            ])
+          },
+          // Vancouver Island (Separate British colony until 1866)
+          {
+            target: 'Vancouver Island',
+            onlyOver: ['British Columbia'],
+            feature: polyFeat([
+              [-128.8, 51.0], [-125.4, 50.6], [-123.1, 48.9], [-123.1, 48.1],
+              [-126.2, 48.6], [-128.8, 50.4], [-128.8, 51.0]
+            ])
+          }
+        ]);
+      } else {
+        applyOverlayList(OVERLAYS_1861_CANADA);
+      }
 
-      // B. 1861 Canadian Colonies, Fractured Europe & Global Historical Realms
-      applyOverlayList(OVERLAYS_1861_CANADA);
+      // C. Fractured Europe & Global Historical Realms
       applyOverlayList(OVERLAYS_1861_EUROPE);
       applyOverlayList(OVERLAYS_1861_WORLD);
     }
@@ -2095,6 +2319,57 @@
     for (let i = 0; i < GRID_SIZE; i++) {
       const v = simGrid[i];
       if (v < idToName.length) cellCounts[v]++;
+    }
+
+    // Absorb tiny (<10 cell) border-mismatch slivers from historical GeoJSON overlaps into adjacent nations
+    const keepSmallNames = new Set([
+      'Luxembourg', 'Malta', 'Cyprus', 'Bahrain', 'Qatar', 'Kuwait', 'Bhutan', 'Montenegro',
+      'Lebanon', 'Mandatory Palestine', 'Aden', 'Gambia', 'Djibouti', 'Brunei', 'Singapore',
+      'Prince Edward Island', 'Vancouver Island', 'Kingdom of Hawaii', 'Papal States',
+      'Trucial States', 'Trucial Oman', 'Andorra', 'Monaco', 'San Marino', 'Liechtenstein', 'Vatican City'
+    ]);
+    const sliverIds = new Set();
+    for (let oldId = 0; oldId < idToName.length; oldId++) {
+      if (cellCounts[oldId] > 0 && cellCounts[oldId] < 10 && !keepSmallNames.has(idToName[oldId])) {
+        sliverIds.add(oldId);
+      }
+    }
+    if (sliverIds.size > 0) {
+      for (let pass = 0; pass < 4; pass++) {
+        let changed = 0;
+        for (let y = 0; y < GRID_H; y++) {
+          const row = y * GRID_W;
+          for (let x = 0; x < GRID_W; x++) {
+            const idx = row + x;
+            const v = simGrid[idx];
+            if (!sliverIds.has(v)) continue;
+            const nbs = [
+              simGrid[row + wrapX(x - 1)],
+              simGrid[row + wrapX(x + 1)],
+              y > 0 ? simGrid[idx - GRID_W] : WATER_ID,
+              y < GRID_H - 1 ? simGrid[idx + GRID_W] : WATER_ID
+            ];
+            for (let k = 0; k < 4; k++) {
+              const nv = nbs[k];
+              if (nv < idToName.length && !sliverIds.has(nv)) {
+                simGrid[idx] = nv;
+                changed++;
+                break;
+              }
+            }
+          }
+        }
+        if (changed === 0) break;
+      }
+      // Recount after sliver absorption & mirror removal onto rawVec so 2880×1440 HD stays clean too
+      cellCounts.fill(0);
+      for (let i = 0; i < GRID_SIZE; i++) {
+        const v = simGrid[i];
+        if (v < idToName.length) cellCounts[v]++;
+      }
+      for (let i = 0; i < GEO_SIZE; i++) {
+        if (sliverIds.has(rawVec[i])) rawVec[i] = 255;
+      }
     }
 
     const oldToNew = new Int16Array(idToName.length);
@@ -2600,7 +2875,7 @@
     rebindStaticButtons();
 
     window.FRONTLINES_SCENARIOS = {
-      version: 5,
+      version: 6,
       getCurrentId() { return currentScenarioId; },
       list() { return Object.keys(SCENARIO_META); },
       switchTo: switchScenario
