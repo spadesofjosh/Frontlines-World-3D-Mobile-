@@ -1,5 +1,5 @@
 // =============================================================================
-// FRONTLINES: WORLD 3D — HISTORICAL START DATES ENGINE (scenarios.js v1)
+// FRONTLINES: WORLD 3D — HISTORICAL START DATES ENGINE (scenarios.js v2)
 // Adds 4 playable world eras at full 2880×1440 HD vector resolution with
 // Option B Vassals (major dominions & colonies as Vassals, small colonies merged):
 //   • 2026 — Modern World (Default, 196 countries)
@@ -68,6 +68,7 @@
     'Kingdom of Italy': '#4ba347',
     'Slovakia': '#4d9c98',
     'Croatia': '#d65aa8',
+    'Newfoundland & Labrador': '#e86b88',
     'Confederate States': '#9ba6b8',
     'United States': '#2b82eb',
     'British Empire': '#d93b63',
@@ -117,6 +118,7 @@
     'Manchukuo': ['Hsinking', 125.32, 43.88],
     'Republic of China': ['Chongqing', 106.55, 29.56],
     'Kingdom of Italy': ['Rome', 12.50, 41.90],
+    'Newfoundland & Labrador': ["St. John's", -52.71, 47.56],
     'Confederate States': ['Richmond', -77.43, 37.54],
     'British Empire': ['London', -0.13, 51.51],
     'British North America': ['Ottawa', -75.70, 45.42],
@@ -312,6 +314,9 @@
         'ussr': 'Soviet Union',
         'soviet union': 'Soviet Union'
       },
+      world50mStamps: [
+        { target: 'South Vietnam', isos: ['704'] }
+      ],
       blocs: [
         {
           id: 0,
@@ -322,8 +327,7 @@
           members: [
             'United States', 'United Kingdom', 'France', 'West Germany', 'Italy', 'Canada',
             'Turkey', 'Greece', 'Netherlands', 'Belgium', 'Luxembourg', 'Norway', 'Denmark',
-            'Portugal', 'Iceland', 'Australia', 'New Zealand', 'Japan', 'South Korea', 'Taiwan',
-            'Philippines', 'South Vietnam', 'Thailand', 'Pakistan'
+            'Portugal', 'Iceland'
           ]
         },
         {
@@ -372,26 +376,34 @@
         'Republic of China': 260,
         'British Raj': 240,
         'Canada': 140,
+        'Newfoundland & Labrador': 42,
         'Australia': 120,
         'Vichy France': 145,
         'Romania': 115,
-        'Hungary': 95,
+        'Hungary': 110,
         'Finland': 85,
-        'Bulgaria': 75,
+        'Bulgaria': 85,
         'Manchukuo': 115,
         'Thailand': 80,
         'Brazil': 125,
         'Spain': 110,
         'Turkey': 110,
         'South Africa': 95,
-        'Free France': 95,
+        'Free France': 105,
+        'Belgium': 75,
         'Egypt': 85,
         'Mexico': 95,
         'Argentina': 90,
         'Sweden': 85,
         'New Zealand': 60,
         'Slovakia': 55,
-        'Croatia': 55
+        'Croatia': 55,
+        'Greece': 55,
+        'Montenegro': 25,
+        'Bhutan': 22
+      },
+      capitalOverrides: {
+        'Belgium': ['Léopoldville', 15.27, -4.44]
       },
       nameAliases: {
         'germany': 'German Reich',
@@ -407,9 +419,11 @@
         'estonia': 'German Reich',
         'latvia': 'German Reich',
         'lithuania': 'German Reich',
-        'greece': 'German Reich',
         'czechoslovakia': 'German Reich',
         'yugoslavia': 'German Reich',
+        'dominion of newfoundland': 'Newfoundland & Labrador',
+        'newfoundland': 'Newfoundland & Labrador',
+        'newfoundland and labrador': 'Newfoundland & Labrador',
         'ussr': 'Soviet Union',
         'soviet union': 'Soviet Union',
         'union of soviet socialist republics': 'Soviet Union',
@@ -425,6 +439,8 @@
         'italian libya': 'Kingdom of Italy',
         'libya': 'Kingdom of Italy',
         'albania': 'Kingdom of Italy',
+        'greece': 'Greece',
+        'montenegro': 'Montenegro',
         'japan': 'Empire of Japan',
         'empire of japan': 'Empire of Japan',
         'korea': 'Empire of Japan',
@@ -433,6 +449,9 @@
         'french indochina': 'Empire of Japan',
         'indochina': 'Empire of Japan',
         'vietnam': 'Empire of Japan',
+        'laos': 'Empire of Japan',
+        'cambodia': 'Empire of Japan',
+        'cochin china': 'Empire of Japan',
         'burma': 'Empire of Japan',
         'myanmar': 'Empire of Japan',
         'british malaya': 'Empire of Japan',
@@ -454,21 +473,31 @@
         'tunisia': 'Vichy France',
         'french west africa': 'Vichy France',
         'madagascar': 'Vichy France',
+        'french somaliland': 'Vichy France',
+        'djibouti': 'Vichy France',
         'french equatorial africa': 'Free France',
         'cameroon': 'Free France',
         'chad': 'Free France',
+        'togo': 'Free France',
         'syria': 'Free France',
         'lebanon': 'Free France',
-        'ethiopia': 'Ethiopia',
-        'abyssinia': 'Ethiopia',
-        'italian east africa': 'Ethiopia',
+        'belgian congo': 'Belgium',
+        'ethiopia': 'United Kingdom',
+        'abyssinia': 'United Kingdom',
+        'italian east africa': 'United Kingdom',
+        'bhutan': 'Bhutan',
+        'emirate of bin shal\'an': 'Saudi Arabia',
+        'hejaz': 'Saudi Arabia',
+        'nejd': 'Saudi Arabia',
         'persia': 'Iran',
         'iceland': 'United States',
         'greenland': 'United States'
       },
       vassals: [
         { vassal: 'Canada', overlord: 'United Kingdom' },
+        { vassal: 'Newfoundland & Labrador', overlord: 'United Kingdom' },
         { vassal: 'British Raj', overlord: 'United Kingdom' },
+        { vassal: 'Bhutan', overlord: 'United Kingdom' },
         { vassal: 'Australia', overlord: 'United Kingdom' },
         { vassal: 'New Zealand', overlord: 'United Kingdom' },
         { vassal: 'South Africa', overlord: 'United Kingdom' },
@@ -476,6 +505,8 @@
         { vassal: 'Vichy France', overlord: 'German Reich' },
         { vassal: 'Slovakia', overlord: 'German Reich' },
         { vassal: 'Croatia', overlord: 'German Reich' },
+        { vassal: 'Greece', overlord: 'Kingdom of Italy' },
+        { vassal: 'Montenegro', overlord: 'Kingdom of Italy' },
         { vassal: 'Manchukuo', overlord: 'Empire of Japan' }
       ],
       colonialMasters: {
@@ -487,7 +518,7 @@
         'empire of japan': 'Empire of Japan',
         'italy': 'Kingdom of Italy',
         'netherlands': 'Empire of Japan',
-        'belgium': 'Free France',
+        'belgium': 'Belgium',
         'portugal': 'Portugal',
         'spain': 'Spain',
         'united states': 'United States',
@@ -496,6 +527,21 @@
         'ussr': 'Soviet Union',
         'soviet union': 'Soviet Union'
       },
+      // Exact Natural Earth 50m country stamps for crisp, historically accurate 1942 boundaries
+      world50mStamps: [
+        { target: 'Free France', isos: ['148', '140', '120', '178', '266', '768', '760', '422'] },
+        { target: 'Belgium', isos: ['180', '646'] },
+        { target: 'Vichy France', isos: ['262'] },
+        { target: 'United Kingdom', isos: ['454', '108', '231', '232', '706', '368', '414', '634', '048', '784', '512', '887', '400', '376', '275'], names: ['somaliland'] },
+        { target: 'Saudi Arabia', isos: ['682'] },
+        { target: 'Turkey', isos: ['792'] },
+        { target: 'Bhutan', isos: ['064'] },
+        { target: 'Empire of Japan', isos: ['704', '418', '116', '104', '458', '096', '702', '608', '360', '626', '158', '410', '408'] },
+        { target: 'Greece', isos: ['300'] },
+        { target: 'Montenegro', isos: ['499'] },
+        { target: 'Kingdom of Italy', isos: ['008'] },
+        { target: 'Bulgaria', isos: ['807'] }
+      ],
       blocs: [
         {
           id: 0,
@@ -506,7 +552,7 @@
           members: [
             'German Reich', 'Kingdom of Italy', 'Empire of Japan', 'Hungary',
             'Romania', 'Bulgaria', 'Finland', 'Thailand', 'Vichy France',
-            'Slovakia', 'Croatia', 'Manchukuo'
+            'Slovakia', 'Croatia', 'Greece', 'Montenegro', 'Manchukuo'
           ]
         },
         {
@@ -517,8 +563,9 @@
           rgb: [43, 130, 246],
           members: [
             'United States', 'United Kingdom', 'Soviet Union', 'Republic of China',
-            'Free France', 'Canada', 'British Raj', 'Australia', 'New Zealand',
-            'South Africa', 'Egypt', 'Brazil', 'Mexico', 'Ethiopia', 'Mongolia'
+            'Free France', 'Belgium', 'Canada', 'Newfoundland & Labrador', 'British Raj',
+            'Bhutan', 'Australia', 'New Zealand', 'South Africa', 'Egypt',
+            'Brazil', 'Mexico', 'Mongolia'
           ]
         }
       ]
@@ -724,25 +771,41 @@
   };
 
   // ===========================================================================
-  // 3. EXACT LAT/LON HISTORICAL OVERLAY POLYGONS (FOR 1942 WWII & 1861 EUROPE)
+  // 3. EXACT LAT/LON HISTORICAL OVERLAY POLYGONS (FOR 1960, 1942 WWII & 1861)
   // ===========================================================================
   function polyFeat(ringLonLat) {
-    return {
+    const feat = {
       type: 'Feature',
       properties: {},
-      geometry: { type: 'Polygon', coordinates: [ringLonLat] }
+      geometry: { type: 'Polygon', coordinates: [ringLonLat.slice()] }
     };
+    // Enforce D3 spherical clockwise winding so small polygons NEVER invert onto the rest of Earth
+    if (d3.geoArea(feat) > Math.PI * 2) {
+      feat.geometry.coordinates[0] = ringLonLat.slice().reverse();
+    }
+    return feat;
   }
 
-  // November 1942 WWII Frontline Overlays (applied strictly via `onlyOver` masks!)
+  // 1960 Cold War Overlays (17th Parallel split of Vietnam)
+  const OVERLAYS_1960 = [
+    {
+      target: 'North Vietnam',
+      onlyOver: ['South Vietnam'],
+      feature: polyFeat([
+        [101.5, 24.0], [110.5, 24.0], [110.5, 17.0], [101.5, 17.0], [101.5, 24.0]
+      ])
+    }
+  ];
+
+  // November 1942 WWII Frontline Overlays (applied strictly via `onlyOver` or `exclude` masks!)
   const OVERLAYS_1942 = [
-    // 1. German-occupied Northern & Atlantic France (everything above Demarcation Line)
+    // 1. German-occupied Northern & Atlantic France (above the Demarcation Line; South + Africa stay Vichy)
     {
       target: 'German Reich',
       onlyOver: ['Vichy France'],
       feature: polyFeat([
-        [-5.5, 43.3], [-1.8, 43.3], [-0.3, 44.6], [0.8, 46.2], [2.4, 46.7],
-        [4.8, 46.8], [6.2, 46.3], [8.5, 47.5], [8.8, 51.6], [-5.5, 51.6], [-5.5, 43.3]
+        [-5.5, 51.6], [8.8, 51.6], [8.5, 47.5], [6.2, 46.3], [4.8, 46.8],
+        [2.4, 46.7], [0.8, 46.2], [-0.3, 44.6], [-1.8, 43.3], [-5.5, 43.3], [-5.5, 51.6]
       ])
     },
     // 2. German Eastern Front — Peak Nov 1942 (Leningrad -> Rzhev -> Voronezh -> Stalingrad -> Caucasus)
@@ -773,23 +836,67 @@
         [17.8, 42.7], [15.0, 44.0], [14.2, 45.4]
       ])
     },
-    // 5. Japanese-occupied Coastal & Eastern China (Nov 1942: Beijing, Shanghai, Nanjing, Wuhan, Canton)
+    // 5. Italian Dalmatia & Istria (Adriatic coast held directly by Kingdom of Italy)
     {
-      target: 'Empire of Japan',
-      onlyOver: ['Republic of China'],
+      target: 'Kingdom of Italy',
+      onlyOver: ['Croatia', 'German Reich'],
       feature: polyFeat([
-        [109.5, 41.8], [122.8, 42.5], [123.5, 29.0], [118.0, 21.0],
-        [108.5, 20.5], [109.2, 23.8], [113.2, 24.4], [113.4, 28.8],
-        [111.5, 31.2], [112.8, 34.8], [110.2, 36.5], [109.5, 41.8]
+        [13.4, 45.9], [14.7, 45.6], [15.4, 44.7], [16.3, 43.8], [17.4, 43.0],
+        [18.6, 42.45], [18.3, 42.0], [15.0, 43.4], [13.3, 44.8], [13.4, 45.9]
       ])
     },
-    // 6. Japanese-occupied Northern New Guinea & Solomons
+    // 6. Greater Hungary (Northern Transylvania from Romania, Carpathian Ruthenia & Bačka)
+    {
+      target: 'Hungary',
+      onlyOver: ['Romania', 'German Reich', 'Slovakia', 'Croatia'],
+      feature: polyFeat([
+        [18.9, 47.9], [22.4, 48.9], [24.6, 48.2], [26.35, 47.25], [26.3, 45.75],
+        [25.0, 45.95], [23.3, 46.65], [21.6, 46.7], [20.2, 45.2], [18.75, 45.75], [18.9, 47.9]
+      ])
+    },
+    // 7. Greater Bulgaria (Western Thrace / Eastern Macedonia from Greece & Southern Dobruja from Romania)
+    {
+      target: 'Bulgaria',
+      onlyOver: ['Greece', 'German Reich'],
+      feature: polyFeat([
+        [22.8, 41.6], [26.25, 41.7], [26.0, 40.65], [23.8, 40.55], [22.8, 41.15], [22.8, 41.6]
+      ])
+    },
+    {
+      target: 'Bulgaria',
+      onlyOver: ['Romania'],
+      feature: polyFeat([
+        [26.5, 44.15], [28.7, 43.75], [28.2, 43.15], [26.5, 43.55], [26.5, 44.15]
+      ])
+    },
+    // 8. Japanese-occupied Eastern & Coastal China + Hainan (covers all Chinese factions/warlords)
+    {
+      target: 'Empire of Japan',
+      exclude: ['Manchukuo', 'Soviet Union', 'Mongolia', 'British Raj', 'Empire of Japan', 'Thailand', 'Bhutan', 'Nepal'],
+      feature: polyFeat([
+        [109.5, 41.8], [122.8, 42.5], [123.5, 29.0], [120.5, 22.0], [112.0, 17.8],
+        [108.0, 18.0], [108.2, 22.2], [111.5, 23.0], [114.2, 23.8], [115.6, 26.2],
+        [116.5, 28.8], [113.5, 29.2], [112.2, 31.4], [113.2, 34.4], [111.4, 35.6],
+        [110.8, 38.5], [109.5, 41.8]
+      ])
+    },
+    // 9. Japanese-occupied Northern New Guinea & Solomons
     {
       target: 'Empire of Japan',
       onlyOver: ['Australia', 'United Kingdom'],
       feature: polyFeat([
         [140.8, -1.0], [163.0, -1.0], [163.0, -11.5], [149.0, -9.2],
         [146.0, -6.8], [140.8, -5.2], [140.8, -1.0]
+      ])
+    },
+    // 10. Dominion of Newfoundland & Labrador (UK Vassal)
+    {
+      target: 'Newfoundland & Labrador',
+      onlyOver: ['Canada', 'United Kingdom'],
+      feature: polyFeat([
+        [-64.6, 60.4], [-51.5, 60.4], [-51.5, 46.3], [-59.6, 46.3], [-59.6, 49.5],
+        [-57.1, 51.4], [-57.1, 52.0], [-66.5, 52.0], [-67.1, 53.0], [-66.8, 54.8],
+        [-64.2, 55.2], [-63.8, 57.8], [-64.6, 60.4]
       ])
     }
   ];
@@ -907,6 +1014,17 @@
     ]);
   }
 
+  async function fetchWorld50mFeatures() {
+    const world = await fetchCachedJson('world-50m-topo', [
+      'https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json',
+      'https://unpkg.com/world-atlas@2/countries-50m.json'
+    ]);
+    if (!world || !world.objects || !world.objects.countries || typeof topojson === 'undefined') {
+      return [];
+    }
+    return topojson.feature(world, world.objects.countries).features || [];
+  }
+
   const hiProj = d3.geoEquirectangular()
     .scale(GEO_W / (2 * Math.PI))
     .translate([GEO_W / 2, GEO_H / 2]);
@@ -931,7 +1049,7 @@
     return rings;
   }
 
-  function rasterizeRings2x(rings, idVal, grid, onlyOverSet) {
+  function rasterizeRings2x(rings, idVal, grid, onlyOverSet, excludeSet) {
     if (!rings || rings.length === 0) return;
     let minY = GEO_H;
     let maxY = -1;
@@ -971,6 +1089,12 @@
             const idx = row + x;
             if (onlyOverSet.has(grid[idx])) grid[idx] = idVal;
           }
+        } else if (excludeSet) {
+          for (let x = xStart; x <= xEnd; x++) {
+            const idx = row + x;
+            const cur = grid[idx];
+            if (cur < 254 && !excludeSet.has(cur)) grid[idx] = idVal;
+          }
         } else {
           for (let x = xStart; x <= xEnd; x++) {
             grid[row + x] = idVal;
@@ -988,11 +1112,11 @@
     if (typeof getCountryColor === 'function') {
       return getCountryColor(name, idx + 11);
     }
-    const rgb = hslToRgb((idx * 137.508 + 25) % 360, 0.78, 0.56);
-    return { color: rgbToHex(rgb[0], rgb[1], rgb[2]), rgb };
-  }
-
-  function lookupCapitalInfo(name) {
+  function lookupCapitalInfo(name, meta) {
+    if (meta && meta.capitalOverrides && meta.capitalOverrides[name]) {
+      const c = meta.capitalOverrides[name];
+      return { capital: c[0], coords: [c[1], c[2]] };
+    }
     if (HISTORICAL_CAPITALS[name]) {
       const h = HISTORICAL_CAPITALS[name];
       return { capital: h[0], coords: [h[1], h[2]] };
@@ -1167,17 +1291,67 @@
       rasterizeRings2x(collectFeatureRings(deferredVassals[i].feat), deferredVassals[i].id, rawVec, null);
     }
 
+    // Step 1B: Stamp exact Natural Earth 50m polygons (cached!) for clean borders in 1960 & 1942
+    if (meta.world50mStamps && meta.world50mStamps.length > 0) {
+      try {
+        const world50mFeats = await fetchWorld50mFeatures();
+        const isoToTarget = new Map();
+        const nameToTarget = new Map();
+        for (let i = 0; i < meta.world50mStamps.length; i++) {
+          const st = meta.world50mStamps[i];
+          const tId = getOrCreateId(st.target);
+          if (tId < 0) continue;
+          if (st.isos) st.isos.forEach(iso => isoToTarget.set(iso, tId));
+          if (st.names) st.names.forEach(nm => nameToTarget.set(nm.toLowerCase(), tId));
+        }
+        // Stamp Turkey last among 50m stamps so Hatay/Thrace are never clipped by neighbors
+        const deferredTurkey = [];
+        for (let i = 0; i < world50mFeats.length; i++) {
+          const f = world50mFeats[i];
+          if (!f || !f.geometry) continue;
+          const isoStr = f.id != null ? String(f.id).padStart(3, '0') : '';
+          const propName = (f.properties && f.properties.name) ? f.properties.name.toLowerCase() : '';
+          let tId = isoToTarget.has(isoStr) ? isoToTarget.get(isoStr) : undefined;
+          if (tId === undefined && nameToTarget.has(propName)) tId = nameToTarget.get(propName);
+          if (tId === undefined) continue;
+          if (isoStr === '792') {
+            deferredTurkey.push({ f, tId });
+          } else {
+            rasterizeRings2x(collectFeatureRings(f), tId, rawVec, null);
+          }
+        }
+        for (let i = 0; i < deferredTurkey.length; i++) {
+          rasterizeRings2x(collectFeatureRings(deferredTurkey[i].f), deferredTurkey[i].tId, rawVec, null);
+        }
+      } catch (e) {
+        console.warn('[Frontlines Scenarios] 50m border stamp skipped:', e);
+      }
+    }
+
     // Step 2: Apply Era-Specific Vector Overlays at full 2880×1440 resolution
-    if (scenarioId === '1942') {
-      for (let i = 0; i < OVERLAYS_1942.length; i++) {
-        const ov = OVERLAYS_1942[i];
+    function applyOverlayList(list) {
+      for (let i = 0; i < list.length; i++) {
+        const ov = list[i];
         const tId = getOrCreateId(ov.target);
         if (tId < 0) continue;
-        const onlySet = new Set(ov.onlyOver.map(n => nameToId.get(n)).filter(v => v !== undefined));
-        if (onlySet.size > 0) {
-          rasterizeRings2x(collectFeatureRings(ov.feature), tId, rawVec, onlySet);
+        if (ov.onlyOver) {
+          const onlySet = new Set(ov.onlyOver.map(n => nameToId.get(n)).filter(v => v !== undefined));
+          if (onlySet.size > 0) {
+            rasterizeRings2x(collectFeatureRings(ov.feature), tId, rawVec, onlySet, null);
+          }
+        } else if (ov.exclude) {
+          const exSet = new Set(ov.exclude.map(n => nameToId.get(n)).filter(v => v !== undefined));
+          rasterizeRings2x(collectFeatureRings(ov.feature), tId, rawVec, null, exSet);
+        } else {
+          rasterizeRings2x(collectFeatureRings(ov.feature), tId, rawVec, null, null);
         }
       }
+    }
+
+    if (scenarioId === '1960') {
+      applyOverlayList(OVERLAYS_1960);
+    } else if (scenarioId === '1942') {
+      applyOverlayList(OVERLAYS_1942);
     } else if (scenarioId === '1861') {
       // A. Official 10m US States: Exact 11-state Confederacy + Union + Russian Alaska + Hawaii
       if (usStatesGeo && Array.isArray(usStatesGeo.features)) {
@@ -1210,15 +1384,7 @@
       }
 
       // B. 1861 Europe: Fractured Germany (Prussia/Bavaria/Hanover/Saxony), French Alsace, Danish Holstein, Austrian Venetia, Papal States
-      for (let i = 0; i < OVERLAYS_1861_EUROPE.length; i++) {
-        const ov = OVERLAYS_1861_EUROPE[i];
-        const tId = getOrCreateId(ov.target);
-        if (tId < 0) continue;
-        const onlySet = new Set(ov.onlyOver.map(n => nameToId.get(n)).filter(v => v !== undefined));
-        if (onlySet.size > 0) {
-          rasterizeRings2x(collectFeatureRings(ov.feature), tId, rawVec, onlySet);
-        }
-      }
+      applyOverlayList(OVERLAYS_1861_EUROPE);
     }
 
     // Step 3: Downsample to 1440×720 simulation grid clipped strictly to real Natural Earth 50m landmasses
@@ -1324,7 +1490,7 @@
 
       const name = idToName[oldId];
       const col = resolveNationColor(name, newId);
-      const capInfo = lookupCapitalInfo(name);
+      const capInfo = lookupCapitalInfo(name, meta);
       finalDefs.push({
         iso: String(900 + newId),
         name,
@@ -1829,7 +1995,7 @@
     rebindStaticButtons();
 
     window.FRONTLINES_SCENARIOS = {
-      version: 1,
+      version: 2,
       getCurrentId() { return currentScenarioId; },
       list() { return Object.keys(SCENARIO_META); },
       switchTo: switchScenario
