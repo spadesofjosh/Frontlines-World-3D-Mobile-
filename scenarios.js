@@ -62,7 +62,7 @@
     'German Reich': '#6e7570',
     'Vichy France': '#5882c7',
     'Free France': '#2d6be6',
-    'Empire of Japan': '#e89079',
+    'Empire of Japan': '#facc15',
     'Manchukuo': '#d9a441',
     'Republic of China': '#e3a634',
     'Kingdom of Italy': '#4ba347',
@@ -457,6 +457,11 @@
         'british malaya': 'Empire of Japan',
         'malaya': 'Empire of Japan',
         'malaysia': 'Empire of Japan',
+        'brunei': 'Empire of Japan',
+        'brunei darussalam': 'Empire of Japan',
+        'sarawak': 'Empire of Japan',
+        'north borneo': 'Empire of Japan',
+        'british borneo': 'Empire of Japan',
         'philippines': 'Empire of Japan',
         'dutch east indies': 'Empire of Japan',
         'indonesia': 'Empire of Japan',
@@ -536,7 +541,7 @@
         { target: 'Saudi Arabia', isos: ['682'] },
         { target: 'Turkey', isos: ['792'] },
         { target: 'Bhutan', isos: ['064'] },
-        { target: 'Empire of Japan', isos: ['704', '418', '116', '104', '458', '096', '702', '608', '360', '626', '158', '410', '408'] },
+        { target: 'Empire of Japan', isos: ['704', '418', '116', '104', '458', '096', '702', '608', '360', '626', '158', '410', '408'], names: ['brunei', 'brunei darussalam'] },
         { target: 'Greece', isos: ['300'] },
         { target: 'Montenegro', isos: ['499'] },
         { target: 'Kingdom of Italy', isos: ['008'] },
@@ -1112,6 +1117,9 @@
     if (typeof getCountryColor === 'function') {
       return getCountryColor(name, idx + 11);
     }
+    return { color: '#38bdf8', rgb: [56, 189, 248] };
+  }
+
   function lookupCapitalInfo(name, meta) {
     if (meta && meta.capitalOverrides && meta.capitalOverrides[name]) {
       const c = meta.capitalOverrides[name];
@@ -1995,7 +2003,7 @@
     rebindStaticButtons();
 
     window.FRONTLINES_SCENARIOS = {
-      version: 2,
+      version: 3,
       getCurrentId() { return currentScenarioId; },
       list() { return Object.keys(SCENARIO_META); },
       switchTo: switchScenario
