@@ -1,0 +1,1840 @@
+// =============================================================================
+// FRONTLINES: WORLD 3D — HISTORICAL START DATES ENGINE (scenarios.js v1)
+// Adds 4 playable world eras at full 2880×1440 HD vector resolution with
+// Option B Vassals (major dominions & colonies as Vassals, small colonies merged):
+//   • 2026 — Modern World (Default, 196 countries)
+//   • 1960 — Peak Cold War (NATO vs. Warsaw Pact, intact USSR, East/West Germany)
+//   • 1942 — Height of WWII (Nov 1942 Peak Axis vs. Allies, Stalingrad, Vichy, Japan)
+//   • 1861 — Age of Steel & US Civil War (Exact 10m Union vs. Confederacy, fractured
+//            Germany, unified Italy + Papal States, Russian Alaska, Qing, Ottoman Egypt)
+// =============================================================================
+
+(function initFrontlinesScenarios() {
+  'use strict';
+
+  if (
+    typeof state === 'undefined' ||
+    typeof COUNTRY_DEFS === 'undefined' ||
+    typeof ALLIANCE_BLOCS_2026 === 'undefined' ||
+    typeof POWER_WEIGHT_2026 === 'undefined' ||
+    typeof d3 === 'undefined'
+  ) {
+    console.warn('[Frontlines Scenarios] Core globals missing; scenarios disabled.');
+    return;
+  }
+
+  const GEO_W = GRID_W * 2; // 2880
+  const GEO_H = GRID_H * 2; // 1440
+  const GEO_SIZE = GEO_W * GEO_H;
+  const MAX_SCENARIO_NATIONS = 225; // Safely below visuals.js 253-entry GPU palette cap
+
+  const GEOJSON_CACHE = new Map();
+  const BUILT_SCENARIOS = new Map();
+
+  let currentScenarioId = '2026';
+  let isSwitchingScenario = false;
+  let snapshot2026 = null;
+  let landMask1440 = null; // 0 = water, 1 = playable land, 2 = Antarctica ice
+  let capital2026ByName = new Map();
+
+  // Preserve original index.html functions before wrapping
+  const origInitNewCampaign = typeof window.initNewCampaign === 'function' ? window.initNewCampaign : null;
+  const origSaveCampaign = typeof window.saveCampaign === 'function' ? window.saveCampaign : null;
+  const origLoadSavedCampaign = typeof window.loadSavedCampaign === 'function' ? window.loadSavedCampaign : null;
+  const origRefreshResumeBanner = typeof window.refreshResumeBanner === 'function' ? window.refreshResumeBanner : null;
+
+  // ===========================================================================
+  // 1. HISTORICAL COLORS, CAPITALS & GEOJSON SOURCE CATALOG
+  // ===========================================================================
+  const HISTORICAL_COLORS = {
+    'Soviet Union': '#c72a2a',
+    'West Germany': '#7c8a85',
+    'East Germany': '#5e736b',
+    'Yugoslavia': '#6575c7',
+    'Czechoslovakia': '#3bb3a7',
+    'United Arab Republic': '#d9aa4e',
+    'British Raj': '#e08632',
+    'British East Africa': '#d6607d',
+    'Rhodesia & Nyasaland': '#c95070',
+    'French Algeria': '#4c86e8',
+    'French West Africa': '#5b92eb',
+    'Belgian Congo': '#d1bc34',
+    'German Reich': '#6e7570',
+    'Vichy France': '#5882c7',
+    'Free France': '#2d6be6',
+    'Empire of Japan': '#e89079',
+    'Manchukuo': '#d9a441',
+    'Republic of China': '#e3a634',
+    'Kingdom of Italy': '#4ba347',
+    'Slovakia': '#4d9c98',
+    'Croatia': '#d65aa8',
+    'Confederate States': '#9ba6b8',
+    'United States': '#2b82eb',
+    'British Empire': '#d93b63',
+    'British North America': '#e05353',
+    'Cape Colony': '#c76ea4',
+    'Kingdom of Prussia': '#5d6b7a',
+    'Austrian Empire': '#e0d6a8',
+    'Kingdom of Bavaria': '#5ca9e6',
+    'Kingdom of Hanover': '#c74859',
+    'Kingdom of Saxony': '#52a866',
+    'Papal States': '#f5e27a',
+    'French Empire': '#3b78e7',
+    'Russian Empire': '#2f8c4d',
+    'Ottoman Empire': '#95b878',
+    'Khedivate of Egypt': '#dbb258',
+    'Qing Dynasty': '#e6b835',
+    'Tokugawa Shogunate': '#f09c84',
+    'Dutch East Indies': '#e68c3a',
+    'Spanish Empire': '#f2cd5e',
+    'Spanish Philippines': '#d9b54e',
+    'Kingdom of Hawaii': '#4db8b0',
+    'Empire of Brazil': '#4ea146',
+    'Persia': '#48a87c',
+    'Siam': '#7d68c4',
+    'Abyssinia': '#7a9e52',
+    'South Vietnam': '#579be3',
+    'North Vietnam': '#d9483b'
+  };
+
+  const HISTORICAL_CAPITALS = {
+    'Soviet Union': ['Moscow', 37.62, 55.76],
+    'West Germany': ['Bonn', 7.10, 50.73],
+    'East Germany': ['East Berlin', 13.45, 52.52],
+    'Yugoslavia': ['Belgrade', 20.46, 44.82],
+    'Czechoslovakia': ['Prague', 14.44, 50.08],
+    'United Arab Republic': ['Cairo', 31.24, 30.04],
+    'British Raj': ['New Delhi', 77.21, 28.61],
+    'British East Africa': ['Nairobi', 36.82, -1.29],
+    'Rhodesia & Nyasaland': ['Salisbury', 31.05, -17.83],
+    'French Algeria': ['Algiers', 3.06, 36.75],
+    'French West Africa': ['Dakar', -17.45, 14.72],
+    'Belgian Congo': ['Léopoldville', 15.27, -4.44],
+    'German Reich': ['Berlin', 13.40, 52.52],
+    'Vichy France': ['Vichy', 3.43, 46.13],
+    'Free France': ['Brazzaville', 15.28, -4.27],
+    'Empire of Japan': ['Tokyo', 139.69, 35.69],
+    'Manchukuo': ['Hsinking', 125.32, 43.88],
+    'Republic of China': ['Chongqing', 106.55, 29.56],
+    'Kingdom of Italy': ['Rome', 12.50, 41.90],
+    'Confederate States': ['Richmond', -77.43, 37.54],
+    'British Empire': ['London', -0.13, 51.51],
+    'British North America': ['Ottawa', -75.70, 45.42],
+    'Cape Colony': ['Cape Town', 18.42, -33.92],
+    'Kingdom of Prussia': ['Berlin', 13.40, 52.52],
+    'Austrian Empire': ['Vienna', 16.37, 48.21],
+    'Kingdom of Bavaria': ['Munich', 11.58, 48.14],
+    'Kingdom of Hanover': ['Hanover', 9.74, 52.37],
+    'Kingdom of Saxony': ['Dresden', 13.74, 51.05],
+    'Papal States': ['Rome', 12.48, 41.90],
+    'French Empire': ['Paris', 2.35, 48.86],
+    'Russian Empire': ['Saint Petersburg', 30.34, 59.93],
+    'Ottoman Empire': ['Constantinople', 28.98, 41.01],
+    'Khedivate of Egypt': ['Cairo', 31.24, 30.04],
+    'Qing Dynasty': ['Peking', 116.41, 39.90],
+    'Tokugawa Shogunate': ['Edo', 139.69, 35.69],
+    'Dutch East Indies': ['Batavia', 106.85, -6.21],
+    'Spanish Empire': ['Madrid', -3.70, 40.42],
+    'Spanish Philippines': ['Manila', 120.98, 14.60],
+    'Kingdom of Hawaii': ['Honolulu', -157.86, 21.31],
+    'Empire of Brazil': ['Rio de Janeiro', -43.17, -22.91],
+    'Persia': ['Tehran', 51.39, 35.69],
+    'Siam': ['Bangkok', 100.50, 13.76],
+    'Abyssinia': ['Gondar', 37.47, 12.60],
+    'North Vietnam': ['Hanoi', 105.85, 21.03],
+    'South Vietnam': ['Saigon', 106.70, 10.78]
+  };
+
+  // Official US FIPS codes for 1861 exact 10m state borders
+  const CSA_FIPS_1861 = new Set([
+    '01', // Alabama
+    '05', // Arkansas
+    '12', // Florida
+    '13', // Georgia
+    '22', // Louisiana
+    '28', // Mississippi
+    '37', // North Carolina
+    '45', // South Carolina
+    '47', // Tennessee
+    '48', // Texas
+    '51'  // Virginia
+  ]);
+
+  // ===========================================================================
+  // 2. SCENARIO DEFINITIONS (2026, 1960, 1942, 1861)
+  // ===========================================================================
+  const SCENARIO_META = {
+    '2026': {
+      id: '2026',
+      year: '2026',
+      shortLabel: '2026',
+      title: '2026 World',
+      subtitleBlocs: '2026 • NATO · CSTO · Rio · Mecca · ECOWAS +',
+      subtitleFfa: '2026 • Free-For-All Sandbox',
+      blocsBtnLabel: '2026 Alliances',
+      defaultDiplo: 'sandbox',
+      cam: { lon: 0.25, lat: 0.52 }
+    },
+    '1960': {
+      id: '1960',
+      year: '1960',
+      shortLabel: '1960',
+      title: '1960 Cold War',
+      subtitleBlocs: '1960 • NATO vs. Warsaw Pact & Colonial Vassals',
+      subtitleFfa: '1960 • Cold War Free-For-All',
+      blocsBtnLabel: '1960 Blocs & Vassals',
+      defaultDiplo: 'alliances',
+      cam: { lon: 0.22, lat: 0.58 },
+      geojsonFile: 'world_1960.geojson',
+      powerOverrides: {
+        'United States': 740,
+        'Soviet Union': 680,
+        'China': 440,
+        'United Kingdom': 250,
+        'France': 220,
+        'West Germany': 210,
+        'India': 340,
+        'Japan': 185,
+        'Italy': 160,
+        'Canada': 140,
+        'Poland': 125,
+        'Brazil': 145,
+        'East Germany': 115,
+        'Czechoslovakia': 105,
+        'Yugoslavia': 100,
+        'United Arab Republic': 120,
+        'Indonesia': 135,
+        'Turkey': 115,
+        'Spain': 110,
+        'Australia': 110,
+        'Pakistan': 125,
+        'Mexico': 105,
+        'Argentina': 100,
+        'South Africa': 95,
+        'Romania': 85,
+        'Hungary': 80,
+        'Bulgaria': 70,
+        'North Korea': 75,
+        'South Korea': 80,
+        'North Vietnam': 70,
+        'South Vietnam': 65,
+        'French Algeria': 65,
+        'French West Africa': 75,
+        'Nigeria': 95,
+        'Belgian Congo': 75,
+        'British East Africa': 65,
+        'Rhodesia & Nyasaland': 60,
+        'Angola': 50,
+        'Mozambique': 45
+      },
+      // Canonical remaps from historical-basemaps NAME / SUBJECTO
+      nameAliases: {
+        'ussr': 'Soviet Union',
+        'soviet union': 'Soviet Union',
+        'union of soviet socialist republics': 'Soviet Union',
+        'united states of america': 'United States',
+        'usa': 'United States',
+        'federal republic of germany': 'West Germany',
+        'west germany': 'West Germany',
+        'german democratic republic': 'East Germany',
+        'east germany': 'East Germany',
+        'people\'s republic of china': 'China',
+        'prc': 'China',
+        'republic of china': 'Taiwan',
+        'formosa': 'Taiwan',
+        'united kingdom': 'United Kingdom',
+        'great britain': 'United Kingdom',
+        'british empire': 'United Kingdom',
+        'united arab republic': 'United Arab Republic',
+        'egypt': 'United Arab Republic',
+        'syria': 'United Arab Republic',
+        'yugoslavia': 'Yugoslavia',
+        'czechoslovakia': 'Czechoslovakia',
+        'democratic republic of vietnam': 'North Vietnam',
+        'north vietnam': 'North Vietnam',
+        'republic of vietnam': 'South Vietnam',
+        'south vietnam': 'South Vietnam',
+        'democratic people\'s republic of korea': 'North Korea',
+        'republic of korea': 'South Korea',
+        'burma': 'Myanmar',
+        'ceylon': 'Sri Lanka',
+        'persia': 'Iran',
+        'siam': 'Thailand',
+        'algeria': 'French Algeria',
+        'french algeria': 'French Algeria',
+        'french west africa': 'French West Africa',
+        'french equatorial africa': 'French West Africa',
+        'belgian congo': 'Belgian Congo',
+        'congo (kinshasa)': 'Belgian Congo',
+        'kenya': 'British East Africa',
+        'british east africa': 'British East Africa',
+        'uganda': 'British East Africa',
+        'tanganyika': 'British East Africa',
+        'tanzania': 'British East Africa',
+        'rhodesia': 'Rhodesia & Nyasaland',
+        'southern rhodesia': 'Rhodesia & Nyasaland',
+        'northern rhodesia': 'Rhodesia & Nyasaland',
+        'federation of rhodesia and nyasaland': 'Rhodesia & Nyasaland',
+        'nyasaland': 'Rhodesia & Nyasaland',
+        'portuguese angola': 'Angola',
+        'portuguese mozambique': 'Mozambique',
+        'south west africa': 'South Africa',
+        'namibia': 'South Africa'
+      },
+      // Option B Vassals: kept as distinct playable vassal nations under their colonial overlord
+      vassals: [
+        { vassal: 'Nigeria', overlord: 'United Kingdom' },
+        { vassal: 'British East Africa', overlord: 'United Kingdom' },
+        { vassal: 'Rhodesia & Nyasaland', overlord: 'United Kingdom' },
+        { vassal: 'French Algeria', overlord: 'France' },
+        { vassal: 'French West Africa', overlord: 'France' },
+        { vassal: 'Belgian Congo', overlord: 'Belgium' },
+        { vassal: 'Angola', overlord: 'Portugal' },
+        { vassal: 'Mozambique', overlord: 'Portugal' }
+      ],
+      // Small colonies not in the Option B vassal list merge directly into these overlords
+      colonialMasters: {
+        'united kingdom': 'United Kingdom',
+        'great britain': 'United Kingdom',
+        'british empire': 'United Kingdom',
+        'france': 'France',
+        'french republic': 'France',
+        'portugal': 'Portugal',
+        'belgium': 'Belgium',
+        'spain': 'Spain',
+        'netherlands': 'Netherlands',
+        'united states': 'United States',
+        'united states of america': 'United States',
+        'denmark': 'Denmark',
+        'australia': 'Australia',
+        'south africa': 'South Africa',
+        'italy': 'Italy',
+        'ussr': 'Soviet Union',
+        'soviet union': 'Soviet Union'
+      },
+      blocs: [
+        {
+          id: 0,
+          name: 'NATO',
+          short: 'NATO',
+          color: '#2b82f6',
+          rgb: [43, 130, 246],
+          members: [
+            'United States', 'United Kingdom', 'France', 'West Germany', 'Italy', 'Canada',
+            'Turkey', 'Greece', 'Netherlands', 'Belgium', 'Luxembourg', 'Norway', 'Denmark',
+            'Portugal', 'Iceland', 'Australia', 'New Zealand', 'Japan', 'South Korea', 'Taiwan',
+            'Philippines', 'South Vietnam', 'Thailand', 'Pakistan'
+          ]
+        },
+        {
+          id: 1,
+          name: 'Warsaw Pact & Eastern Bloc',
+          short: 'WARSAW',
+          color: '#dc2626',
+          rgb: [220, 38, 38],
+          members: [
+            'Soviet Union', 'Poland', 'East Germany', 'Czechoslovakia', 'Hungary',
+            'Romania', 'Bulgaria', 'Albania', 'China', 'North Korea', 'North Vietnam',
+            'Mongolia', 'Cuba'
+          ]
+        },
+        {
+          id: 2,
+          name: 'Rio Pact (OAS)',
+          short: 'RIO PACT',
+          color: '#10b981',
+          rgb: [16, 185, 129],
+          members: [
+            'Brazil', 'Argentina', 'Chile', 'Colombia', 'Peru', 'Venezuela', 'Mexico',
+            'Uruguay', 'Paraguay', 'Ecuador', 'Bolivia', 'Panama', 'Costa Rica'
+          ]
+        }
+      ]
+    },
+    '1942': {
+      id: '1942',
+      year: '1942',
+      shortLabel: '1942',
+      title: '1942 WWII (Peak Axis)',
+      subtitleBlocs: 'Nov 1942 • Axis Powers vs. Allied Powers',
+      subtitleFfa: 'Nov 1942 • WWII Free-For-All',
+      blocsBtnLabel: '1942 Axis vs. Allies',
+      defaultDiplo: 'alliances',
+      cam: { lon: 0.30, lat: 0.62 },
+      geojsonFile: 'world_1938.geojson',
+      powerOverrides: {
+        'German Reich': 690,
+        'United States': 720,
+        'Soviet Union': 580,
+        'United Kingdom': 310,
+        'Empire of Japan': 430,
+        'Kingdom of Italy': 210,
+        'Republic of China': 260,
+        'British Raj': 240,
+        'Canada': 140,
+        'Australia': 120,
+        'Vichy France': 145,
+        'Romania': 115,
+        'Hungary': 95,
+        'Finland': 85,
+        'Bulgaria': 75,
+        'Manchukuo': 115,
+        'Thailand': 80,
+        'Brazil': 125,
+        'Spain': 110,
+        'Turkey': 110,
+        'South Africa': 95,
+        'Free France': 95,
+        'Egypt': 85,
+        'Mexico': 95,
+        'Argentina': 90,
+        'Sweden': 85,
+        'New Zealand': 60,
+        'Slovakia': 55,
+        'Croatia': 55
+      },
+      nameAliases: {
+        'germany': 'German Reich',
+        'german reich': 'German Reich',
+        'nazi germany': 'German Reich',
+        'austria': 'German Reich',
+        'poland': 'German Reich',
+        'denmark': 'German Reich',
+        'norway': 'German Reich',
+        'netherlands': 'German Reich',
+        'belgium': 'German Reich',
+        'luxembourg': 'German Reich',
+        'estonia': 'German Reich',
+        'latvia': 'German Reich',
+        'lithuania': 'German Reich',
+        'greece': 'German Reich',
+        'czechoslovakia': 'German Reich',
+        'yugoslavia': 'German Reich',
+        'ussr': 'Soviet Union',
+        'soviet union': 'Soviet Union',
+        'union of soviet socialist republics': 'Soviet Union',
+        'united states of america': 'United States',
+        'usa': 'United States',
+        'united kingdom': 'United Kingdom',
+        'great britain': 'United Kingdom',
+        'british empire': 'United Kingdom',
+        'india': 'British Raj',
+        'british india': 'British Raj',
+        'british raj': 'British Raj',
+        'italy': 'Kingdom of Italy',
+        'italian libya': 'Kingdom of Italy',
+        'libya': 'Kingdom of Italy',
+        'albania': 'Kingdom of Italy',
+        'japan': 'Empire of Japan',
+        'empire of japan': 'Empire of Japan',
+        'korea': 'Empire of Japan',
+        'taiwan': 'Empire of Japan',
+        'formosa': 'Empire of Japan',
+        'french indochina': 'Empire of Japan',
+        'indochina': 'Empire of Japan',
+        'vietnam': 'Empire of Japan',
+        'burma': 'Empire of Japan',
+        'myanmar': 'Empire of Japan',
+        'british malaya': 'Empire of Japan',
+        'malaya': 'Empire of Japan',
+        'malaysia': 'Empire of Japan',
+        'philippines': 'Empire of Japan',
+        'dutch east indies': 'Empire of Japan',
+        'indonesia': 'Empire of Japan',
+        'manchukuo': 'Manchukuo',
+        'manchuria': 'Manchukuo',
+        'china': 'Republic of China',
+        'republic of china': 'Republic of China',
+        'siam': 'Thailand',
+        'france': 'Vichy France',
+        'algeria': 'Vichy France',
+        'french algeria': 'Vichy France',
+        'french morocco': 'Vichy France',
+        'morocco': 'Vichy France',
+        'tunisia': 'Vichy France',
+        'french west africa': 'Vichy France',
+        'madagascar': 'Vichy France',
+        'french equatorial africa': 'Free France',
+        'cameroon': 'Free France',
+        'chad': 'Free France',
+        'syria': 'Free France',
+        'lebanon': 'Free France',
+        'ethiopia': 'Ethiopia',
+        'abyssinia': 'Ethiopia',
+        'italian east africa': 'Ethiopia',
+        'persia': 'Iran',
+        'iceland': 'United States',
+        'greenland': 'United States'
+      },
+      vassals: [
+        { vassal: 'Canada', overlord: 'United Kingdom' },
+        { vassal: 'British Raj', overlord: 'United Kingdom' },
+        { vassal: 'Australia', overlord: 'United Kingdom' },
+        { vassal: 'New Zealand', overlord: 'United Kingdom' },
+        { vassal: 'South Africa', overlord: 'United Kingdom' },
+        { vassal: 'Egypt', overlord: 'United Kingdom' },
+        { vassal: 'Vichy France', overlord: 'German Reich' },
+        { vassal: 'Slovakia', overlord: 'German Reich' },
+        { vassal: 'Croatia', overlord: 'German Reich' },
+        { vassal: 'Manchukuo', overlord: 'Empire of Japan' }
+      ],
+      colonialMasters: {
+        'united kingdom': 'United Kingdom',
+        'great britain': 'United Kingdom',
+        'british empire': 'United Kingdom',
+        'france': 'Vichy France',
+        'japan': 'Empire of Japan',
+        'empire of japan': 'Empire of Japan',
+        'italy': 'Kingdom of Italy',
+        'netherlands': 'Empire of Japan',
+        'belgium': 'Free France',
+        'portugal': 'Portugal',
+        'spain': 'Spain',
+        'united states': 'United States',
+        'united states of america': 'United States',
+        'denmark': 'United States',
+        'ussr': 'Soviet Union',
+        'soviet union': 'Soviet Union'
+      },
+      blocs: [
+        {
+          id: 0,
+          name: 'Axis Powers',
+          short: 'AXIS',
+          color: '#dc2626',
+          rgb: [220, 38, 38],
+          members: [
+            'German Reich', 'Kingdom of Italy', 'Empire of Japan', 'Hungary',
+            'Romania', 'Bulgaria', 'Finland', 'Thailand', 'Vichy France',
+            'Slovakia', 'Croatia', 'Manchukuo'
+          ]
+        },
+        {
+          id: 1,
+          name: 'Allied Powers',
+          short: 'ALLIES',
+          color: '#2b82f6',
+          rgb: [43, 130, 246],
+          members: [
+            'United States', 'United Kingdom', 'Soviet Union', 'Republic of China',
+            'Free France', 'Canada', 'British Raj', 'Australia', 'New Zealand',
+            'South Africa', 'Egypt', 'Brazil', 'Mexico', 'Ethiopia', 'Mongolia'
+          ]
+        }
+      ]
+    },
+    '1861': {
+      id: '1861',
+      year: '1861',
+      shortLabel: '1861',
+      title: '1861 Civil War & Empires',
+      subtitleBlocs: '1861 • US Civil War, Fractured Germany, Qing & Empires',
+      subtitleFfa: '1861 • Age of Steel Free-For-All',
+      blocsBtnLabel: '1861 Powers & Vassals',
+      defaultDiplo: 'alliances',
+      cam: { lon: -0.65, lat: 0.62 },
+      geojsonFile: 'world_1878.geojson',
+      powerOverrides: {
+        'British Empire': 480,
+        'French Empire': 370,
+        'Russian Empire': 420,
+        'Qing Dynasty': 410,
+        'United States': 360,
+        'Confederate States': 210,
+        'Austrian Empire': 285,
+        'Kingdom of Prussia': 275,
+        'Ottoman Empire': 245,
+        'British Raj': 260,
+        'Kingdom of Italy': 185,
+        'Spanish Empire': 160,
+        'Tokugawa Shogunate': 170,
+        'Empire of Brazil': 155,
+        'Khedivate of Egypt': 130,
+        'Netherlands': 115,
+        'Dutch East Indies': 110,
+        'British North America': 110,
+        'Kingdom of Bavaria': 85,
+        'Kingdom of Hanover': 70,
+        'Kingdom of Saxony': 65,
+        'Papal States': 50,
+        'Mexico': 105,
+        'Persia': 95,
+        'Sweden': 90,
+        'Denmark': 75,
+        'Portugal': 85,
+        'Belgium': 85,
+        'Australia': 85,
+        'Cape Colony': 65,
+        'Argentina': 75,
+        'Siam': 75,
+        'Abyssinia': 70,
+        'Cuba': 55,
+        'Spanish Philippines': 60,
+        'Kingdom of Hawaii': 24
+      },
+      nameAliases: {
+        'united kingdom': 'British Empire',
+        'great britain': 'British Empire',
+        'british empire': 'British Empire',
+        'france': 'French Empire',
+        'french empire': 'French Empire',
+        'second french empire': 'French Empire',
+        'french third republic': 'French Empire',
+        'russia': 'Russian Empire',
+        'russian empire': 'Russian Empire',
+        'austria-hungary': 'Austrian Empire',
+        'austrian empire': 'Austrian Empire',
+        'austria': 'Austrian Empire',
+        'germany': 'Kingdom of Prussia',
+        'german empire': 'Kingdom of Prussia',
+        'prussia': 'Kingdom of Prussia',
+        'kingdom of prussia': 'Kingdom of Prussia',
+        'italy': 'Kingdom of Italy',
+        'kingdom of italy': 'Kingdom of Italy',
+        'ottoman empire': 'Ottoman Empire',
+        'turkey': 'Ottoman Empire',
+        'egypt': 'Khedivate of Egypt',
+        'khedivate of egypt': 'Khedivate of Egypt',
+        'sudan': 'Khedivate of Egypt',
+        'qing': 'Qing Dynasty',
+        'qing dynasty': 'Qing Dynasty',
+        'qing empire': 'Qing Dynasty',
+        'china': 'Qing Dynasty',
+        'chinese empire': 'Qing Dynasty',
+        'japan': 'Tokugawa Shogunate',
+        'empire of japan': 'Tokugawa Shogunate',
+        'tokugawa shogunate': 'Tokugawa Shogunate',
+        'spain': 'Spanish Empire',
+        'spanish empire': 'Spanish Empire',
+        'brazil': 'Empire of Brazil',
+        'empire of brazil': 'Empire of Brazil',
+        'united states': 'United States',
+        'united states of america': 'United States',
+        'usa': 'United States',
+        'canada': 'British North America',
+        'dominion of canada': 'British North America',
+        'british north america': 'British North America',
+        'rupert\'s land': 'British North America',
+        'india': 'British Raj',
+        'british india': 'British Raj',
+        'british raj': 'British Raj',
+        'south africa': 'Cape Colony',
+        'cape colony': 'Cape Colony',
+        'dutch east indies': 'Dutch East Indies',
+        'indonesia': 'Dutch East Indies',
+        'philippines': 'Spanish Philippines',
+        'spanish philippines': 'Spanish Philippines',
+        'cuba': 'Cuba',
+        'iran': 'Persia',
+        'persia': 'Persia',
+        'thailand': 'Siam',
+        'siam': 'Siam',
+        'ethiopia': 'Abyssinia',
+        'abyssinia': 'Abyssinia',
+        'sweden-norway': 'Sweden',
+        'norway': 'Sweden'
+      },
+      vassals: [
+        { vassal: 'British North America', overlord: 'British Empire' },
+        { vassal: 'British Raj', overlord: 'British Empire' },
+        { vassal: 'Australia', overlord: 'British Empire' },
+        { vassal: 'New Zealand', overlord: 'British Empire' },
+        { vassal: 'Cape Colony', overlord: 'British Empire' },
+        { vassal: 'Khedivate of Egypt', overlord: 'Ottoman Empire' },
+        { vassal: 'Dutch East Indies', overlord: 'Netherlands' },
+        { vassal: 'Cuba', overlord: 'Spanish Empire' },
+        { vassal: 'Spanish Philippines', overlord: 'Spanish Empire' }
+      ],
+      colonialMasters: {
+        'united kingdom': 'British Empire',
+        'great britain': 'British Empire',
+        'british empire': 'British Empire',
+        'france': 'French Empire',
+        'french empire': 'French Empire',
+        'spain': 'Spanish Empire',
+        'spanish empire': 'Spanish Empire',
+        'netherlands': 'Netherlands',
+        'portugal': 'Portugal',
+        'russia': 'Russian Empire',
+        'russian empire': 'Russian Empire',
+        'ottoman empire': 'Ottoman Empire',
+        'denmark': 'Denmark',
+        'qing': 'Qing Dynasty',
+        'china': 'Qing Dynasty'
+      },
+      blocs: [
+        {
+          id: 0,
+          name: 'United States (Union)',
+          short: 'UNION',
+          color: '#2b82eb',
+          rgb: [43, 130, 235],
+          members: ['United States']
+        },
+        {
+          id: 1,
+          name: 'Confederate States',
+          short: 'CSA',
+          color: '#9ba6b8',
+          rgb: [155, 166, 184],
+          members: ['Confederate States']
+        },
+        {
+          id: 2,
+          name: 'British Empire',
+          short: 'BRITISH',
+          color: '#d93b63',
+          rgb: [217, 59, 99],
+          members: ['British Empire', 'British North America', 'British Raj', 'Australia', 'New Zealand', 'Cape Colony']
+        },
+        {
+          id: 3,
+          name: 'Austrian German League',
+          short: 'AUSTRIA',
+          color: '#e0d6a8',
+          rgb: [224, 214, 168],
+          members: ['Austrian Empire', 'Kingdom of Bavaria', 'Kingdom of Hanover', 'Kingdom of Saxony']
+        },
+        {
+          id: 4,
+          name: 'Prussian-Italian Pact',
+          short: 'PRUSSIA',
+          color: '#5d6b7a',
+          rgb: [93, 107, 122],
+          members: ['Kingdom of Prussia', 'Kingdom of Italy']
+        },
+        {
+          id: 5,
+          name: 'French Empire',
+          short: 'FRANCE',
+          color: '#3b78e7',
+          rgb: [59, 120, 231],
+          members: ['French Empire', 'Papal States']
+        },
+        {
+          id: 6,
+          name: 'Ottoman Realm',
+          short: 'OTTOMAN',
+          color: '#95b878',
+          rgb: [149, 184, 120],
+          members: ['Ottoman Empire', 'Khedivate of Egypt']
+        }
+      ]
+    }
+  };
+
+  // ===========================================================================
+  // 3. EXACT LAT/LON HISTORICAL OVERLAY POLYGONS (FOR 1942 WWII & 1861 EUROPE)
+  // ===========================================================================
+  function polyFeat(ringLonLat) {
+    return {
+      type: 'Feature',
+      properties: {},
+      geometry: { type: 'Polygon', coordinates: [ringLonLat] }
+    };
+  }
+
+  // November 1942 WWII Frontline Overlays (applied strictly via `onlyOver` masks!)
+  const OVERLAYS_1942 = [
+    // 1. German-occupied Northern & Atlantic France (everything above Demarcation Line)
+    {
+      target: 'German Reich',
+      onlyOver: ['Vichy France'],
+      feature: polyFeat([
+        [-5.5, 43.3], [-1.8, 43.3], [-0.3, 44.6], [0.8, 46.2], [2.4, 46.7],
+        [4.8, 46.8], [6.2, 46.3], [8.5, 47.5], [8.8, 51.6], [-5.5, 51.6], [-5.5, 43.3]
+      ])
+    },
+    // 2. German Eastern Front — Peak Nov 1942 (Leningrad -> Rzhev -> Voronezh -> Stalingrad -> Caucasus)
+    {
+      target: 'German Reich',
+      onlyOver: ['Soviet Union'],
+      feature: polyFeat([
+        [18.0, 60.5], [29.6, 60.0], [31.8, 58.6], [34.4, 56.2], [36.8, 53.1],
+        [39.2, 51.7], [42.6, 49.5], [44.5, 48.7], [44.3, 46.3], [44.6, 43.7],
+        [40.4, 43.4], [37.4, 44.6], [33.0, 44.0], [28.0, 45.0], [18.0, 48.0], [18.0, 60.5]
+      ])
+    },
+    // 3. Slovakia (German Vassal carved from eastern Czechoslovakia)
+    {
+      target: 'Slovakia',
+      onlyOver: ['German Reich'],
+      feature: polyFeat([
+        [16.85, 48.1], [17.8, 49.0], [19.6, 49.55], [22.55, 49.1],
+        [22.2, 48.3], [19.5, 48.1], [17.1, 47.8], [16.85, 48.1]
+      ])
+    },
+    // 4. Independent State of Croatia (Axis Vassal carved from western Yugoslavia)
+    {
+      target: 'Croatia',
+      onlyOver: ['German Reich'],
+      feature: polyFeat([
+        [14.2, 45.4], [16.5, 46.4], [19.1, 45.2], [19.3, 43.6],
+        [17.8, 42.7], [15.0, 44.0], [14.2, 45.4]
+      ])
+    },
+    // 5. Japanese-occupied Coastal & Eastern China (Nov 1942: Beijing, Shanghai, Nanjing, Wuhan, Canton)
+    {
+      target: 'Empire of Japan',
+      onlyOver: ['Republic of China'],
+      feature: polyFeat([
+        [109.5, 41.8], [122.8, 42.5], [123.5, 29.0], [118.0, 21.0],
+        [108.5, 20.5], [109.2, 23.8], [113.2, 24.4], [113.4, 28.8],
+        [111.5, 31.2], [112.8, 34.8], [110.2, 36.5], [109.5, 41.8]
+      ])
+    },
+    // 6. Japanese-occupied Northern New Guinea & Solomons
+    {
+      target: 'Empire of Japan',
+      onlyOver: ['Australia', 'United Kingdom'],
+      feature: polyFeat([
+        [140.8, -1.0], [163.0, -1.0], [163.0, -11.5], [149.0, -9.2],
+        [146.0, -6.8], [140.8, -5.2], [140.8, -1.0]
+      ])
+    }
+  ];
+
+  // 1861 European Adjustments (applied over 1878 base + 1815 Germany)
+  const OVERLAYS_1861_EUROPE = [
+    // Alsace-Lorraine belongs to the Second French Empire in 1861 (until 1871)
+    {
+      target: 'French Empire',
+      onlyOver: ['Kingdom of Prussia', 'Kingdom of Bavaria'],
+      feature: polyFeat([
+        [5.8, 49.55], [7.6, 49.15], [8.25, 48.95], [7.65, 47.45],
+        [6.8, 47.45], [5.8, 48.5], [5.8, 49.55]
+      ])
+    },
+    // Schleswig-Holstein belongs to Denmark in 1861 (until 1864)
+    {
+      target: 'Denmark',
+      onlyOver: ['Kingdom of Prussia', 'Kingdom of Hanover'],
+      feature: polyFeat([
+        [8.2, 55.4], [11.3, 55.4], [11.3, 53.55], [8.6, 53.85], [8.2, 55.4]
+      ])
+    },
+    // Kingdom of Bavaria (Southern Germany)
+    {
+      target: 'Kingdom of Bavaria',
+      onlyOver: ['Kingdom of Prussia'],
+      feature: polyFeat([
+        [9.0, 50.45], [12.15, 50.32], [13.85, 48.75], [13.0, 47.35],
+        [9.5, 47.45], [9.85, 48.85], [9.0, 49.85], [9.0, 50.45]
+      ])
+    },
+    // Kingdom of Hanover (Northwestern Germany)
+    {
+      target: 'Kingdom of Hanover',
+      onlyOver: ['Kingdom of Prussia'],
+      feature: polyFeat([
+        [6.7, 53.85], [10.6, 53.45], [11.4, 52.85], [10.75, 51.35],
+        [9.2, 51.45], [7.2, 52.2], [6.7, 53.85]
+      ])
+    },
+    // Kingdom of Saxony (Eastern Germany)
+    {
+      target: 'Kingdom of Saxony',
+      onlyOver: ['Kingdom of Prussia'],
+      feature: polyFeat([
+        [11.9, 51.55], [15.05, 51.52], [14.8, 50.8], [12.15, 50.25], [11.9, 51.55]
+      ])
+    },
+    // Venetia still held by the Austrian Empire in 1861 (until 1866)
+    {
+      target: 'Austrian Empire',
+      onlyOver: ['Kingdom of Italy'],
+      feature: polyFeat([
+        [10.65, 46.75], [13.95, 46.65], [13.95, 45.45], [12.55, 44.82],
+        [10.85, 45.0], [10.65, 46.75]
+      ])
+    },
+    // Papal States (Rome & Lazio, protected by France until 1870)
+    {
+      target: 'Papal States',
+      onlyOver: ['Kingdom of Italy'],
+      feature: polyFeat([
+        [11.45, 42.75], [13.2, 42.65], [13.45, 41.3], [11.8, 41.75], [11.45, 42.75]
+      ])
+    }
+  ];
+
+  // Fallback 1861 CSA + Alaska polygons ONLY if us-atlas CDN is unreachable
+  const FALLBACK_1861_US = [
+    {
+      target: 'Confederate States',
+      onlyOver: ['United States'],
+      feature: polyFeat([
+        [-106.6, 32.0], [-103.0, 32.0], [-103.0, 36.5], [-100.0, 36.5],
+        [-94.6, 36.5], [-89.5, 36.5], [-81.7, 36.6], [-78.2, 39.2],
+        [-75.3, 37.9], [-75.0, 34.5], [-79.8, 24.4], [-88.5, 29.0],
+        [-97.2, 25.8], [-104.5, 29.5], [-106.6, 32.0]
+      ])
+    },
+    {
+      target: 'Russian Empire',
+      onlyOver: ['United States'],
+      feature: polyFeat([
+        [-179.9, 72.0], [-130.0, 72.0], [-130.0, 54.0], [-179.9, 51.0], [-179.9, 72.0]
+      ])
+    }
+  ];
+
+  // ===========================================================================
+  // 4. FETCHING, RASTERIZATION & COASTLINE-SNAPPING ENGINE (2880×1440 HD!)
+  // ===========================================================================
+  async function fetchCachedJson(key, urls) {
+    if (GEOJSON_CACHE.has(key)) return GEOJSON_CACHE.get(key);
+    let lastErr = null;
+    for (let i = 0; i < urls.length; i++) {
+      try {
+        const res = await fetch(urls[i]);
+        if (res.ok) {
+          const data = await res.json();
+          GEOJSON_CACHE.set(key, data);
+          return data;
+        }
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+    throw lastErr || new Error('Failed to fetch ' + key);
+  }
+
+  function fetchHistoricalBasemap(filename) {
+    return fetchCachedJson(filename, [
+      `https://cdn.jsdelivr.net/gh/aourednik/historical-basemaps@master/geojson/${filename}`,
+      `https://raw.githubusercontent.com/aourednik/historical-basemaps/master/geojson/${filename}`
+    ]);
+  }
+
+  const hiProj = d3.geoEquirectangular()
+    .scale(GEO_W / (2 * Math.PI))
+    .translate([GEO_W / 2, GEO_H / 2]);
+
+  function collectFeatureRings(feature) {
+    const rings = [];
+    let current = null;
+    const sink = {
+      polygonStart() {},
+      polygonEnd() {},
+      lineStart() { current = []; },
+      lineEnd() {
+        if (current && current.length >= 3) rings.push(current);
+        current = null;
+      },
+      point(x, y) {
+        if (current) current.push([x, y]);
+      },
+      sphere() {}
+    };
+    d3.geoStream(feature, hiProj.stream(sink));
+    return rings;
+  }
+
+  function rasterizeRings2x(rings, idVal, grid, onlyOverSet) {
+    if (!rings || rings.length === 0) return;
+    let minY = GEO_H;
+    let maxY = -1;
+    for (let r = 0; r < rings.length; r++) {
+      const ring = rings[r];
+      for (let k = 0; k < ring.length; k++) {
+        const py = ring[k][1];
+        if (py < minY) minY = py;
+        if (py > maxY) maxY = py;
+      }
+    }
+    const startY = Math.max(0, Math.floor(minY));
+    const endY = Math.min(GEO_H - 1, Math.ceil(maxY));
+
+    for (let y = startY; y <= endY; y++) {
+      const sy = y + 0.5;
+      const nodes = [];
+      for (let r = 0; r < rings.length; r++) {
+        const ring = rings[r];
+        const n = ring.length;
+        for (let i = 0, j = n - 1; i < n; j = i++) {
+          const x1 = ring[j][0], y1 = ring[j][1];
+          const x2 = ring[i][0], y2 = ring[i][1];
+          if ((y1 <= sy && y2 > sy) || (y2 <= sy && y1 > sy)) {
+            nodes.push(x1 + ((sy - y1) / (y2 - y1)) * (x2 - x1));
+          }
+        }
+      }
+      if (nodes.length < 2) continue;
+      nodes.sort((a, b) => a - b);
+      const row = y * GEO_W;
+      for (let k = 0; k + 1 < nodes.length; k += 2) {
+        const xStart = Math.max(0, Math.ceil(nodes[k] - 0.5));
+        const xEnd = Math.min(GEO_W - 1, Math.floor(nodes[k + 1] - 0.5));
+        if (onlyOverSet) {
+          for (let x = xStart; x <= xEnd; x++) {
+            const idx = row + x;
+            if (onlyOverSet.has(grid[idx])) grid[idx] = idVal;
+          }
+        } else {
+          for (let x = xStart; x <= xEnd; x++) {
+            grid[row + x] = idVal;
+          }
+        }
+      }
+    }
+  }
+
+  function resolveNationColor(name, idx) {
+    if (HISTORICAL_COLORS[name]) {
+      const hex = HISTORICAL_COLORS[name];
+      return { color: hex, rgb: hexToRgb(hex) };
+    }
+    if (typeof getCountryColor === 'function') {
+      return getCountryColor(name, idx + 11);
+    }
+    const rgb = hslToRgb((idx * 137.508 + 25) % 360, 0.78, 0.56);
+    return { color: rgbToHex(rgb[0], rgb[1], rgb[2]), rgb };
+  }
+
+  function lookupCapitalInfo(name) {
+    if (HISTORICAL_CAPITALS[name]) {
+      const h = HISTORICAL_CAPITALS[name];
+      return { capital: h[0], coords: [h[1], h[2]] };
+    }
+    const lower = name.toLowerCase();
+    if (capital2026ByName.has(lower)) {
+      return capital2026ByName.get(lower);
+    }
+    return null;
+  }
+
+  function normalizePropStr(val) {
+    if (val == null) return '';
+    return String(val).replace(/\s+/g, ' ').trim();
+  }
+
+  // Maps a GeoJSON feature's NAME & SUBJECTO to a canonical nation name for the active scenario
+  function resolveFeatureNationName(props, meta) {
+    const rawName = normalizePropStr(props && (props.NAME || props.name));
+    const rawSubj = normalizePropStr(props && (props.SUBJECTO || props.subjecto));
+    const lowerName = rawName.toLowerCase();
+    const lowerSubj = rawSubj.toLowerCase();
+
+    if (!rawName && !rawSubj) return null;
+    if (
+      lowerName.includes('antarctica') ||
+      lowerName === 'unclaimed' ||
+      lowerName === 'none' ||
+      lowerName === 'ice' ||
+      lowerName === 'terra nullius'
+    ) {
+      return null;
+    }
+
+    // 1. Direct alias match on NAME (covers Option B Vassals & renamed historical powers first!)
+    if (lowerName && meta.nameAliases && meta.nameAliases[lowerName]) {
+      return meta.nameAliases[lowerName];
+    }
+
+    // Check if NAME is already an explicit Option B Vassal or Bloc member
+    if (rawName) {
+      const isExplicitVassal = (meta.vassals || []).some(v => v.vassal.toLowerCase() === lowerName);
+      if (isExplicitVassal) {
+        return meta.vassals.find(v => v.vassal.toLowerCase() === lowerName).vassal;
+      }
+      for (const b of (meta.blocs || [])) {
+        const hit = b.members.find(m => m.toLowerCase() === lowerName);
+        if (hit) return hit;
+      }
+    }
+
+    // 2. Option B Colonial Merge: if SUBJECTO is a different colonial power and NAME wasn't kept as a Vassal
+    if (lowerSubj && lowerSubj !== lowerName) {
+      if (meta.colonialMasters && meta.colonialMasters[lowerSubj]) {
+        return meta.colonialMasters[lowerSubj];
+      }
+      if (meta.nameAliases && meta.nameAliases[lowerSubj]) {
+        return meta.nameAliases[lowerSubj];
+      }
+    }
+
+    // 3. Keep clean sovereign name (preferring exact 2026 spelling if known)
+    if (rawName) {
+      if (capital2026ByName.has(lowerName)) {
+        return capital2026ByName.get(lowerName).canonicalName;
+      }
+      return rawName;
+    }
+    return rawSubj || null;
+  }
+
+  // Computes fallback capital position from actual rasterized cells for any auto-discovered polity
+  function computeCentroidCap(empId, grid1440) {
+    let sumCos = 0, sumSin = 0, sumY = 0, cnt = 0;
+    for (let y = 0; y < GRID_H; y++) {
+      const row = y * GRID_W;
+      for (let x = 0; x < GRID_W; x++) {
+        if (grid1440[row + x] === empId) {
+          const ang = (x / GRID_W) * Math.PI * 2;
+          sumCos += Math.cos(ang);
+          sumSin += Math.sin(ang);
+          sumY += y;
+          cnt++;
+        }
+      }
+    }
+    if (cnt === 0) return { x: Math.floor(GRID_W / 2), y: Math.floor(GRID_H / 2) };
+    const avgLon = Math.atan2(sumSin, sumCos);
+    const avgX = wrapX(Math.round(((avgLon + Math.PI * 2) % (Math.PI * 2)) / (Math.PI * 2) * GRID_W));
+    const avgY = Math.round(sumY / cnt);
+    return snapToEmpireCell(empId, avgX, avgY, grid1440);
+  }
+
+  // Builds a complete historical scenario at BOTH 2880×1440 (HD shader) and 1440×720 (simulation)
+  async function buildHistoricalScenario(scenarioId, statusCb) {
+    if (BUILT_SCENARIOS.has(scenarioId)) return BUILT_SCENARIOS.get(scenarioId);
+    const meta = SCENARIO_META[scenarioId];
+    if (!meta) throw new Error('Unknown scenario: ' + scenarioId);
+
+    statusCb(`Fetching ${meta.title} vector borders...`);
+    const baseGeo = await fetchHistoricalBasemap(meta.geojsonFile);
+
+    let usStatesGeo = null;
+    if (scenarioId === '1861') {
+      statusCb('Fetching official 10m US state borders (Union vs. Confederacy)...');
+      try {
+        const usTopo = await fetchCachedJson('us-states-10m', [
+          'https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json',
+          'https://unpkg.com/us-atlas@3/states-10m.json'
+        ]);
+        if (usTopo && usTopo.objects && usTopo.objects.states && typeof topojson !== 'undefined') {
+          usStatesGeo = topojson.feature(usTopo, usTopo.objects.states);
+        }
+      } catch (e) {
+        console.warn('[Frontlines Scenarios] us-atlas fallback active:', e);
+      }
+    }
+
+    // Ensure Natural Earth 50m 2880×1440 coastline mask is ready from visuals.js
+    statusCb(`Rasterizing ${meta.year} borders at 2880×1440 HD...`);
+    let vecLandMask = null;
+    if (window.FRONTLINES_VISUALS && typeof window.FRONTLINES_VISUALS.ensureVectorReady === 'function') {
+      vecLandMask = await window.FRONTLINES_VISUALS.ensureVectorReady();
+    }
+
+    // Dynamic Nation Registry (name -> integer ID 0..252)
+    const nameToId = new Map();
+    const idToName = [];
+
+    function getOrCreateId(name) {
+      if (nameToId.has(name)) return nameToId.get(name);
+      if (idToName.length >= MAX_SCENARIO_NATIONS) return -1;
+      const id = idToName.length;
+      nameToId.set(name, id);
+      idToName.push(name);
+      return id;
+    }
+
+    // Pre-register priority major powers, bloc members & Option B Vassals so they ALWAYS get IDs first
+    const priorityNames = new Set();
+    if (meta.powerOverrides) Object.keys(meta.powerOverrides).forEach(n => priorityNames.add(n));
+    (meta.vassals || []).forEach(v => { priorityNames.add(v.overlord); priorityNames.add(v.vassal); });
+    (meta.blocs || []).forEach(b => b.members.forEach(m => priorityNames.add(m)));
+    priorityNames.forEach(n => getOrCreateId(n));
+
+    // Step 1: Rasterize base historical GeoJSON at 2880×1440
+    // Sort features slightly so larger base regions draw before smaller enclaves/vassals
+    const rawVec = new Uint8Array(GEO_SIZE);
+    rawVec.fill(255);
+
+    const features = Array.isArray(baseGeo.features) ? baseGeo.features : [];
+    const deferredVassals = [];
+    const vassalNameSet = new Set((meta.vassals || []).map(v => v.vassal));
+
+    for (let i = 0; i < features.length; i++) {
+      const feat = features[i];
+      if (!feat || !feat.geometry) continue;
+      const resolved = resolveFeatureNationName(feat.properties, meta);
+      if (!resolved) continue;
+      const id = getOrCreateId(resolved);
+      if (id < 0) continue;
+
+      if (vassalNameSet.has(resolved)) {
+        deferredVassals.push({ feat, id });
+      } else {
+        rasterizeRings2x(collectFeatureRings(feat), id, rawVec, null);
+      }
+    }
+
+    // Paint Option B Vassals on top of colonial base polygons
+    for (let i = 0; i < deferredVassals.length; i++) {
+      rasterizeRings2x(collectFeatureRings(deferredVassals[i].feat), deferredVassals[i].id, rawVec, null);
+    }
+
+    // Step 2: Apply Era-Specific Vector Overlays at full 2880×1440 resolution
+    if (scenarioId === '1942') {
+      for (let i = 0; i < OVERLAYS_1942.length; i++) {
+        const ov = OVERLAYS_1942[i];
+        const tId = getOrCreateId(ov.target);
+        if (tId < 0) continue;
+        const onlySet = new Set(ov.onlyOver.map(n => nameToId.get(n)).filter(v => v !== undefined));
+        if (onlySet.size > 0) {
+          rasterizeRings2x(collectFeatureRings(ov.feature), tId, rawVec, onlySet);
+        }
+      }
+    } else if (scenarioId === '1861') {
+      // A. Official 10m US States: Exact 11-state Confederacy + Union + Russian Alaska + Hawaii
+      if (usStatesGeo && Array.isArray(usStatesGeo.features)) {
+        const unionId = getOrCreateId('United States');
+        const csaId = getOrCreateId('Confederate States');
+        const rusId = getOrCreateId('Russian Empire');
+        const hawId = getOrCreateId('Kingdom of Hawaii');
+
+        for (let i = 0; i < usStatesGeo.features.length; i++) {
+          const st = usStatesGeo.features[i];
+          if (!st || !st.geometry) continue;
+          const fips = String(st.id != null ? st.id : '').padStart(2, '0');
+          let targetId = unionId;
+          if (CSA_FIPS_1861.has(fips)) targetId = csaId;
+          else if (fips === '02') targetId = rusId;
+          else if (fips === '15') targetId = hawId;
+          if (targetId >= 0) {
+            rasterizeRings2x(collectFeatureRings(st), targetId, rawVec, null);
+          }
+        }
+      } else {
+        for (let i = 0; i < FALLBACK_1861_US.length; i++) {
+          const ov = FALLBACK_1861_US[i];
+          const tId = getOrCreateId(ov.target);
+          const onlySet = new Set(ov.onlyOver.map(n => nameToId.get(n)).filter(v => v !== undefined));
+          if (tId >= 0 && onlySet.size > 0) {
+            rasterizeRings2x(collectFeatureRings(ov.feature), tId, rawVec, onlySet);
+          }
+        }
+      }
+
+      // B. 1861 Europe: Fractured Germany (Prussia/Bavaria/Hanover/Saxony), French Alsace, Danish Holstein, Austrian Venetia, Papal States
+      for (let i = 0; i < OVERLAYS_1861_EUROPE.length; i++) {
+        const ov = OVERLAYS_1861_EUROPE[i];
+        const tId = getOrCreateId(ov.target);
+        if (tId < 0) continue;
+        const onlySet = new Set(ov.onlyOver.map(n => nameToId.get(n)).filter(v => v !== undefined));
+        if (onlySet.size > 0) {
+          rasterizeRings2x(collectFeatureRings(ov.feature), tId, rawVec, onlySet);
+        }
+      }
+    }
+
+    // Step 3: Downsample to 1440×720 simulation grid clipped strictly to real Natural Earth 50m landmasses
+    statusCb(`Snapping ${meta.year} coastlines to 50m Earth mesh...`);
+    const simGrid = new Uint16Array(GRID_SIZE);
+    simGrid.fill(WATER_ID);
+
+    for (let y = 0; y < GRID_H; y++) {
+      const sRow = y * GRID_W;
+      const gRow0 = (y * 2) * GEO_W;
+      const gRow1 = gRow0 + GEO_W;
+      for (let x = 0; x < GRID_W; x++) {
+        const sIdx = sRow + x;
+        const lm = landMask1440[sIdx];
+        if (lm === 0) continue;
+        if (lm === 2) {
+          simGrid[sIdx] = ICE_ID;
+          continue;
+        }
+        const gx = x * 2;
+        const a = rawVec[gRow0 + gx];
+        const b = rawVec[gRow0 + gx + 1];
+        const c = rawVec[gRow1 + gx];
+        const d = rawVec[gRow1 + gx + 1];
+        let pick = 255;
+        if (a < 254) pick = a;
+        else if (b < 254) pick = b;
+        else if (c < 254) pick = c;
+        else if (d < 254) pick = d;
+        if (pick < 254) simGrid[sIdx] = pick;
+      }
+    }
+
+    // Step 4: Fast multi-source BFS on 1440×720 so EVERY 50m coastline fringe & small island gets a real owner
+    // (First across land + narrow 4px straits, then jumping wider ocean gaps so remote islands aren't dead)
+    const bfsQueue = new Int32Array(GRID_SIZE);
+    const bfsDist = new Int16Array(GRID_SIZE);
+    bfsDist.fill(-1);
+    let qHead = 0, qTail = 0;
+
+    for (let i = 0; i < GRID_SIZE; i++) {
+      if (landMask1440[i] === 1 && simGrid[i] < ICE_ID) {
+        bfsDist[i] = 0;
+        bfsQueue[qTail++] = i;
+      }
+    }
+
+    // Propagate across land & water up to 48px to fill coastal fringes + nearby islands seamlessly
+    const MAX_SNAP_STEPS = 48;
+    const ownerProp = new Uint16Array(GRID_SIZE);
+    ownerProp.set(simGrid);
+
+    while (qHead < qTail) {
+      const curr = bfsQueue[qHead++];
+      const d = bfsDist[curr];
+      if (d >= MAX_SNAP_STEPS) continue;
+      const val = ownerProp[curr];
+      const cx = curr % GRID_W;
+      const cy = (curr - cx) / GRID_W;
+      const row = cy * GRID_W;
+
+      const nbs = [
+        row + wrapX(cx - 1),
+        row + wrapX(cx + 1),
+        cy > 0 ? curr - GRID_W : -1,
+        cy < GRID_H - 1 ? curr + GRID_W : -1
+      ];
+      for (let k = 0; k < 4; k++) {
+        const nIdx = nbs[k];
+        if (nIdx < 0 || bfsDist[nIdx] !== -1 || landMask1440[nIdx] === 2) continue;
+        bfsDist[nIdx] = d + 1;
+        ownerProp[nIdx] = val;
+        if (landMask1440[nIdx] === 1 && simGrid[nIdx] === WATER_ID) {
+          simGrid[nIdx] = val;
+        }
+        bfsQueue[qTail++] = nIdx;
+      }
+    }
+
+    // Final safety sweep for any ultra-remote mid-Pacific atoll beyond 48px
+    const fallbackOwner = nameToId.get('United Kingdom') ?? nameToId.get('British Empire') ?? 0;
+    for (let i = 0; i < GRID_SIZE; i++) {
+      if (landMask1440[i] === 1 && simGrid[i] === WATER_ID) {
+        simGrid[i] = fallbackOwner;
+      }
+    }
+
+    // Step 5: Compact nation IDs so only nations with >0 live cells exist (clean sequential 0..N-1 IDs)
+    const cellCounts = new Int32Array(idToName.length);
+    for (let i = 0; i < GRID_SIZE; i++) {
+      const v = simGrid[i];
+      if (v < idToName.length) cellCounts[v]++;
+    }
+
+    const oldToNew = new Int16Array(idToName.length);
+    oldToNew.fill(-1);
+    const finalDefs = [];
+
+    for (let oldId = 0; oldId < idToName.length; oldId++) {
+      if (cellCounts[oldId] <= 0) continue;
+      const newId = finalDefs.length;
+      oldToNew[oldId] = newId;
+
+      const name = idToName[oldId];
+      const col = resolveNationColor(name, newId);
+      const capInfo = lookupCapitalInfo(name);
+      finalDefs.push({
+        iso: String(900 + newId),
+        name,
+        capital: capInfo ? capInfo.capital : name,
+        coords: capInfo ? capInfo.coords : null,
+        altNames: null,
+        microstateRadius: 0,
+        rgb: col.rgb,
+        color: col.color,
+        _projCap: null
+      });
+    }
+
+    // Remap simGrid to compact sequential IDs
+    for (let i = 0; i < GRID_SIZE; i++) {
+      const v = simGrid[i];
+      if (v < oldToNew.length) {
+        simGrid[i] = oldToNew[v] >= 0 ? oldToNew[v] : WATER_ID;
+      }
+    }
+
+    // Resolve exact capital coordinates snapped onto each nation's real territory
+    for (let i = 0; i < finalDefs.length; i++) {
+      const def = finalDefs[i];
+      if (def.coords) {
+        const gPt = lonLatToGrid(def.coords[0], def.coords[1]);
+        def._projCap = snapToEmpireCell(i, gPt.x, gPt.y, simGrid);
+      } else {
+        def._projCap = computeCentroidCap(i, simGrid);
+        const lon = (def._projCap.x / GRID_W) * 360 - 180;
+        const lat = 90 - (def._projCap.y / GRID_H) * 180;
+        def.coords = [lon, lat];
+      }
+    }
+
+    // Step 6: Build final 2880×1440 HD vector owner grid clipped cleanly to 50m coastlines
+    const finalVec = new Uint8Array(GEO_SIZE);
+    finalVec.fill(255);
+
+    for (let gy = 0; gy < GEO_H; gy++) {
+      const gRow = gy * GEO_W;
+      const sRow = (gy >> 1) * GRID_W;
+      for (let gx = 0; gx < GEO_W; gx++) {
+        const gIdx = gRow + gx;
+        const sIdx = sRow + (gx >> 1);
+        const lm1440 = landMask1440[sIdx];
+        if (lm1440 === 2) {
+          finalVec[gIdx] = 254; // Antarctica ice
+          continue;
+        }
+        const isHiLand = vecLandMask ? (vecLandMask[gIdx] >= 64) : (lm1440 === 1);
+        if (!isHiLand) {
+          finalVec[gIdx] = 255;
+          continue;
+        }
+
+        const rawId = rawVec[gIdx];
+        if (rawId < oldToNew.length && oldToNew[rawId] >= 0) {
+          finalVec[gIdx] = oldToNew[rawId];
+        } else {
+          // Coastal fringe pixel: pull cleanly from our snapped 1440×720 owner
+          const snapped = simGrid[sIdx];
+          finalVec[gIdx] = snapped < 254 ? snapped : 255;
+        }
+      }
+    }
+
+    // Build era power map (using overrides + 2026 baseline scaled smoothly for minor nations)
+    const powerMap = {};
+    for (let i = 0; i < finalDefs.length; i++) {
+      const n = finalDefs[i].name;
+      if (meta.powerOverrides && meta.powerOverrides[n] != null) {
+        powerMap[n] = meta.powerOverrides[n];
+      } else if (snapshot2026 && snapshot2026.powerWeights[n] != null) {
+        const factor = scenarioId === '1861' ? 0.55 : (scenarioId === '1942' ? 0.72 : 0.82);
+        powerMap[n] = Math.max(14, Math.round(snapshot2026.powerWeights[n] * factor));
+      } else {
+        // Estimate power from territory size for historical states not in 2026 list
+        const c = cellCounts[oldToNew.indexOf(i)] || 60;
+        powerMap[n] = Math.max(16, Math.min(140, Math.round(16 + Math.sqrt(c) * 1.4)));
+      }
+    }
+
+    const built = {
+      id: scenarioId,
+      meta,
+      defs: finalDefs,
+      blocs: meta.blocs || [],
+      vassals: meta.vassals || [],
+      powerWeights: powerMap,
+      simGrid,
+      vecOwner: finalVec
+    };
+    BUILT_SCENARIOS.set(scenarioId, built);
+    return built;
+  }
+
+  // ===========================================================================
+  // 5. SNAPSHOT 2026 BASELINE & APPLY ANY SCENARIO TO LIVE GAME ENGINE
+  // ===========================================================================
+  function capture2026Snapshot() {
+    if (snapshot2026) return;
+
+    // Build fast capital lookup table from the 196 real 2026 nations
+    COUNTRY_DEFS.forEach(def => {
+      const info = { canonicalName: def.name, capital: def.capital, coords: def.coords };
+      capital2026ByName.set(def.name.toLowerCase(), info);
+      if (def.altNames) {
+        def.altNames.forEach(an => capital2026ByName.set(an.toLowerCase(), info));
+      }
+    });
+
+    // Save exact 1440×720 Natural Earth 50m land & Antarctica ice mask
+    landMask1440 = new Uint8Array(GRID_SIZE);
+    for (let i = 0; i < GRID_SIZE; i++) {
+      const v = state.baseOwnerGrid[i];
+      if (v === ICE_ID) landMask1440[i] = 2;
+      else if (v !== WATER_ID) landMask1440[i] = 1;
+    }
+
+    snapshot2026 = {
+      id: '2026',
+      meta: SCENARIO_META['2026'],
+      defs: COUNTRY_DEFS.map(d => Object.assign({}, d)),
+      blocs: ALLIANCE_BLOCS_2026.map(b => Object.assign({}, b, { members: b.members.slice() })),
+      vassals: [],
+      powerWeights: Object.assign({}, POWER_WEIGHT_2026),
+      simGrid: new Uint16Array(state.baseOwnerGrid)
+    };
+    BUILT_SCENARIOS.set('2026', snapshot2026);
+  }
+
+  function applyScenarioDataToGlobals(scen) {
+    // 1. Replace COUNTRY_DEFS contents in-place
+    COUNTRY_DEFS.length = 0;
+    for (let i = 0; i < scen.defs.length; i++) {
+      COUNTRY_DEFS.push(scen.defs[i]);
+    }
+
+    // 2. Replace ALLIANCE_BLOCS_2026 contents in-place
+    ALLIANCE_BLOCS_2026.length = 0;
+    for (let i = 0; i < scen.blocs.length; i++) {
+      ALLIANCE_BLOCS_2026.push(scen.blocs[i]);
+    }
+
+    // 3. Replace POWER_WEIGHT_2026 properties in-place
+    for (const k of Object.keys(POWER_WEIGHT_2026)) delete POWER_WEIGHT_2026[k];
+    for (const [k, v] of Object.entries(scen.powerWeights)) {
+      POWER_WEIGHT_2026[k] = v;
+    }
+
+    // 4. Copy 1440×720 simulation base grid
+    state.baseOwnerGrid.set(scen.simGrid);
+    currentScenarioId = scen.id;
+  }
+
+  // Initializes Option B Vassals cleanly after initNewCampaign() without noisy sound/log spam
+  function applyScenarioVassals() {
+    if (state.diplomacyMode !== 'alliances') return;
+    const scen = BUILT_SCENARIOS.get(currentScenarioId);
+    if (!scen || !scen.vassals || scen.vassals.length === 0) return;
+
+    const byName = new Map();
+    for (let i = 0; i < state.empires.length; i++) {
+      const e = state.empires[i];
+      if (e && e.alive) byName.set(e.name, e);
+    }
+
+    const overlordGroups = new Map();
+    for (let i = 0; i < scen.vassals.length; i++) {
+      const rel = scen.vassals[i];
+      const vEmp = byName.get(rel.vassal);
+      const ovEmp = byName.get(rel.overlord);
+      if (!vEmp || !ovEmp || vEmp.id === ovEmp.id) continue;
+
+      vEmp.overlordId = ovEmp.id;
+      if (ovEmp.blocId >= 0) vEmp.blocId = ovEmp.blocId;
+      state.alliances.add(pairKey(ovEmp.id, vEmp.id));
+
+      if (!overlordGroups.has(ovEmp.id)) overlordGroups.set(ovEmp.id, [ovEmp.id]);
+      overlordGroups.get(ovEmp.id).push(vEmp.id);
+    }
+
+    // Bind sibling vassals and bloc allies together so colonial vassals never fight each other
+    for (const group of overlordGroups.values()) {
+      for (let i = 0; i < group.length; i++) {
+        for (let j = i + 1; j < group.length; j++) {
+          state.alliances.add(pairKey(group[i], group[j]));
+        }
+      }
+    }
+
+    // Ensure every vassal is allied with its overlord's full bloc
+    for (const emp of state.empires) {
+      if (!emp.alive || emp.overlordId < 0) continue;
+      const ov = state.empires[emp.overlordId];
+      if (!ov || !ov.alive) continue;
+      const ovAllies = getAlliesOf(ov.id);
+      for (let k = 0; k < ovAllies.length; k++) {
+        if (ovAllies[k].id !== emp.id) {
+          state.alliances.add(pairKey(emp.id, ovAllies[k].id));
+        }
+      }
+    }
+  }
+
+  function updateScenarioBannerUI() {
+    const meta = SCENARIO_META[currentScenarioId] || SCENARIO_META['2026'];
+    const aliveCount = state.empires.filter(e => e.alive).length || COUNTRY_DEFS.length;
+
+    const h2 = document.querySelector('#selectBanner h2');
+    if (h2) {
+      h2.textContent = `${meta.title} — Select Any Nation (${aliveCount} Countries)`;
+    }
+
+    const brandSub = document.getElementById('brandSub');
+    if (brandSub) {
+      brandSub.textContent = state.diplomacyMode === 'alliances' ? meta.subtitleBlocs : meta.subtitleFfa;
+    }
+
+    const bannerAlliancesBtn = document.querySelector('#selectBanner [data-diplo-mode="alliances"]');
+    if (bannerAlliancesBtn) {
+      bannerAlliancesBtn.textContent = meta.blocsBtnLabel;
+    }
+
+    document.querySelectorAll('[data-scenario-id]').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.scenarioId === currentScenarioId);
+    });
+  }
+
+  async function switchScenario(scenarioId, options = {}) {
+    if (isSwitchingScenario || !SCENARIO_META[scenarioId]) return false;
+    capture2026Snapshot();
+
+    if (scenarioId === currentScenarioId && !options.force) {
+      updateScenarioBannerUI();
+      return true;
+    }
+
+    isSwitchingScenario = true;
+    const loadingEl = document.getElementById('loadingOverlay');
+    const titleEl = document.getElementById('loadingTitle');
+    const statusEl = document.getElementById('loadingStatus');
+    const meta = SCENARIO_META[scenarioId];
+
+    const needsOverlay = !BUILT_SCENARIOS.has(scenarioId);
+    if (needsOverlay && loadingEl) {
+      if (titleEl) titleEl.textContent = `LOADING ${meta.title.toUpperCase()}`;
+      if (statusEl) {
+        statusEl.style.color = '#8a9bb8';
+        statusEl.textContent = 'Preparing historical borders...';
+      }
+      loadingEl.style.display = 'flex';
+    }
+
+    try {
+      const scen = scenarioId === '2026'
+        ? snapshot2026
+        : await buildHistoricalScenario(scenarioId, msg => {
+            if (statusEl) statusEl.textContent = msg;
+          });
+
+      applyScenarioDataToGlobals(scen);
+
+      // Default historical eras to Blocs & Vassals (unless caller explicitly wants current mode)
+      if (!options.preserveDiploMode && meta.defaultDiplo) {
+        state.diplomacyMode = meta.defaultDiplo;
+        document.querySelectorAll('[data-diplo-mode]').forEach(b => {
+          b.classList.toggle('active', b.dataset.diploMode === state.diplomacyMode);
+        });
+      }
+
+      // Feed 2880×1440 HD vector borders directly into visuals.js
+      if (window.FRONTLINES_VISUALS) {
+        if (scenarioId === '2026') {
+          window.FRONTLINES_VISUALS.restore2026VectorOwner();
+        } else if (scen.vecOwner) {
+          window.FRONTLINES_VISUALS.setScenarioVectorOwner(scen.vecOwner);
+        }
+      }
+
+      if (!options.skipInitCampaign) {
+        window.initNewCampaign();
+        // Aim globe toward the era's center of action (e.g. North Atlantic/US+Europe for 1861)
+        if (meta.cam) {
+          const w = state.viewW || window.innerWidth;
+          const h = state.viewH || window.innerHeight;
+          const dist = h > w ? Math.min(50.0, getMaxCamDist() * 0.74) : 23.5;
+          state.flyTarget = { lon: meta.cam.lon, lat: meta.cam.lat, dist };
+        }
+        if (typeof showToast === 'function' && !options.silent) {
+          showToast(`Loaded ${meta.title} (${scen.defs.length} nations • 2880×1440 HD)`);
+        }
+      }
+
+      return true;
+    } catch (err) {
+      console.error('[Frontlines Scenarios] Switch failed:', err);
+      if (typeof showToast === 'function') {
+        showToast(`Failed to load ${meta.title}: ${err.message}`);
+      }
+      return false;
+    } finally {
+      if (loadingEl) loadingEl.style.display = 'none';
+      isSwitchingScenario = false;
+    }
+  }
+
+  // ===========================================================================
+  // 6. WRAP CAMPAIGN LIFECYCLE & ERA-AWARE SAVE/RESUME HOOKS
+  // ===========================================================================
+  window.initNewCampaign = function scenarioInitNewCampaign() {
+    if (!snapshot2026 && state.baseOwnerGrid) {
+      capture2026Snapshot();
+    }
+    if (origInitNewCampaign) origInitNewCampaign();
+
+    applyScenarioVassals();
+    updateScenarioBannerUI();
+
+    if (window.FRONTLINES_VISUALS) {
+      const scen = BUILT_SCENARIOS.get(currentScenarioId);
+      if (currentScenarioId === '2026') {
+        window.FRONTLINES_VISUALS.restore2026VectorOwner();
+      } else if (scen && scen.vecOwner) {
+        window.FRONTLINES_VISUALS.setScenarioVectorOwner(scen.vecOwner);
+      }
+    }
+
+    state.mapDirty = true;
+    if (typeof updateHUD === 'function') updateHUD();
+  };
+
+  window.saveCampaign = function scenarioSaveCampaign(silent) {
+    const ok = origSaveCampaign ? origSaveCampaign(silent) : false;
+    if (ok) {
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          parsed.scenarioId = currentScenarioId;
+          localStorage.setItem(SAVE_KEY, JSON.stringify(parsed));
+        }
+      } catch (e) { /* ignore storage quota errors */ }
+    }
+    return ok;
+  };
+
+  window.refreshResumeBanner = function scenarioRefreshResumeBanner() {
+    if (origRefreshResumeBanner) origRefreshResumeBanner();
+    try {
+      const saved = typeof getSavedCampaignMeta === 'function' ? getSavedCampaignMeta() : null;
+      const btn = document.getElementById('btnResumeSave');
+      if (saved && btn && state.phase === 'selecting') {
+        const era = saved.scenarioId || '2026';
+        if (!btn.textContent.includes(`[${era}]`)) {
+          btn.textContent = btn.textContent.replace('▶ Resume ', `▶ Resume [${era}] `);
+        }
+      }
+    } catch (e) { /* ignore */ }
+  };
+
+  window.loadSavedCampaign = async function scenarioLoadSavedCampaign() {
+    const saved = typeof getSavedCampaignMeta === 'function' ? getSavedCampaignMeta() : null;
+    if (!saved) {
+      if (typeof showToast === 'function') showToast('No saved campaign found.');
+      return false;
+    }
+    const targetEra = saved.scenarioId || '2026';
+    if (targetEra !== currentScenarioId && SCENARIO_META[targetEra]) {
+      const switched = await switchScenario(targetEra, {
+        skipInitCampaign: true,
+        preserveDiploMode: true,
+        silent: true
+      });
+      if (!switched) return false;
+      // Prime fresh empire array for the restored scenario before loadSavedCampaign populates stats
+      if (origInitNewCampaign) origInitNewCampaign();
+    }
+    const loaded = origLoadSavedCampaign ? origLoadSavedCampaign() : false;
+    if (loaded) {
+      updateScenarioBannerUI();
+      if (window.FRONTLINES_VISUALS) {
+        const scen = BUILT_SCENARIOS.get(currentScenarioId);
+        if (currentScenarioId === '2026') {
+          window.FRONTLINES_VISUALS.restore2026VectorOwner();
+        } else if (scen && scen.vecOwner) {
+          window.FRONTLINES_VISUALS.setScenarioVectorOwner(scen.vecOwner);
+        }
+      }
+      state.mapDirty = true;
+    }
+    return loaded;
+  };
+
+  // Rebind direct-reference listeners on #btnResumeSave & #endNewCampaignBtn so they always invoke our wrappers
+  function rebindStaticButtons() {
+    const resumeBtn = document.getElementById('btnResumeSave');
+    if (resumeBtn && resumeBtn.parentNode) {
+      const clone = resumeBtn.cloneNode(true);
+      resumeBtn.parentNode.replaceChild(clone, resumeBtn);
+      clone.addEventListener('click', () => window.loadSavedCampaign());
+    }
+    const newCampBtn = document.getElementById('endNewCampaignBtn');
+    if (newCampBtn && newCampBtn.parentNode) {
+      const clone = newCampBtn.cloneNode(true);
+      newCampBtn.parentNode.replaceChild(clone, newCampBtn);
+      clone.addEventListener('click', () => window.initNewCampaign());
+    }
+  }
+
+  // ===========================================================================
+  // 7. INJECT SLEEK ERA PICKER UI ON SELECTION BANNER (DESKTOP & MOBILE)
+  // ===========================================================================
+  function injectEraPickerUI() {
+    if (!document.getElementById('frontlines-scenarios-styles')) {
+      const style = document.createElement('style');
+      style.id = 'frontlines-scenarios-styles';
+      style.textContent = `
+        .banner-era-row {
+          margin-top: 7px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 7px;
+          font-size: 11px;
+          color: var(--text-dim);
+          flex-wrap: wrap;
+        }
+        .era-toggle {
+          display: inline-flex;
+          background: rgba(255, 255, 255, 0.06);
+          border: 1px solid rgba(94, 146, 235, 0.34);
+          border-radius: 8px;
+          padding: 2px;
+          gap: 2px;
+        }
+        .era-btn {
+          background: transparent;
+          border: none;
+          color: #94a3b8;
+          font-family: var(--font-mono);
+          font-size: 10.5px;
+          font-weight: 800;
+          padding: 4px 8px;
+          border-radius: 6px;
+          cursor: pointer;
+          transition: all 0.15s ease;
+        }
+        .era-btn:hover {
+          color: #fff;
+          background: rgba(255, 255, 255, 0.09);
+        }
+        .era-btn.active {
+          background: rgba(251, 191, 36, 0.24);
+          color: #fef3c7;
+          box-shadow: 0 0 10px rgba(251, 191, 36, 0.3);
+        }
+        body.mobile-ui .banner-era-row,
+        body.mobile-ui .banner-mode-row {
+          margin-top: 5px;
+          gap: 5px;
+          font-size: 10px;
+        }
+        body.mobile-ui .era-btn {
+          font-size: 10px;
+          padding: 4px 7px;
+        }
+      `;
+      document.head.appendChild(style);
+    }
+
+    const banner = document.getElementById('selectBanner');
+    const modeRow = banner ? banner.querySelector('.banner-mode-row') : null;
+    if (banner && modeRow && !document.getElementById('eraPickerRow')) {
+      const row = document.createElement('div');
+      row.id = 'eraPickerRow';
+      row.className = 'banner-era-row';
+      row.innerHTML = `
+        <span>Start Date:</span>
+        <div class="era-toggle" title="Switch Historical Start Date (2880×1440 HD)">
+          <button class="era-btn active" data-scenario-id="2026">2026</button>
+          <button class="era-btn" data-scenario-id="1960">1960</button>
+          <button class="era-btn" data-scenario-id="1942">1942</button>
+          <button class="era-btn" data-scenario-id="1861">1861</button>
+        </div>
+      `;
+      banner.insertBefore(row, modeRow);
+
+      row.querySelectorAll('[data-scenario-id]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const targetId = btn.dataset.scenarioId;
+          switchScenario(targetId);
+        });
+      });
+    }
+  }
+
+  // Initialize UI & public API
+  try {
+    injectEraPickerUI();
+    rebindStaticButtons();
+
+    window.FRONTLINES_SCENARIOS = {
+      version: 1,
+      getCurrentId() { return currentScenarioId; },
+      list() { return Object.keys(SCENARIO_META); },
+      switchTo: switchScenario
+    };
+  } catch (err) {
+    console.error('[Frontlines Scenarios] Initialization error:', err);
+  }
+})();
