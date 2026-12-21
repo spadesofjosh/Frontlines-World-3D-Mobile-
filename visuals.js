@@ -1,8 +1,9 @@
 // =============================================================================
-// FRONTLINES: WORLD 3D — HD GRAPHICS & VECTOR-SHARP GLOBE ENGINE (visuals.js v9)
+// FRONTLINES: WORLD 3D — HD GRAPHICS & VECTOR-SHARP GLOBE ENGINE (visuals.js v11)
 // Standalone visual upgrade module that hooks cleanly into index.html.
 // Features:
 //   • Crisp 2× (2880×1440) Natural Earth 50m vector coastlines, borders & microstates
+//   • Official Natural Earth 50m Great Lakes carved across ALL eras + unified naval basin
 //   • Accurate tiny footprints for Vatican, San Marino, Liechtenstein, Maldives & islands
 //   • Smooth spherical-Euclidean ocean bathymetry (Mid-Atlantic Ridge, trenches, shelves & 3D seafloor relief)
 //   • Compact, non-intrusive mobile Diplomacy panel styling
@@ -73,6 +74,8 @@
   let geoBaked = false;
   let vectorBakeStarted = false;
   let vectorLandMask = null; // Uint8Array(GEO_W * GEO_H) from Natural Earth 50m vector polygons
+  let greatLakesMask2x = null; // Uint8Array(GEO_W * GEO_H) for the 5 North American Great Lakes
+  let greatLakesMask1440 = null; // Uint8Array(GRID_SIZE) downsampled Great Lakes simulation water mask
   let vectorOwner2026 = null; // Cached 2026 2880×1440 dilated owner grid for instant era switching
   let customScenarioActive = false;
   let hasVectorOwner = false;
@@ -459,6 +462,8 @@
       const landHalf = new Float32Array(HALF_SIZE);
       for (let hy = 0; hy < HALF_H; hy++) {
         const hRow = hy * HALF_W;
+        const latDegH = 90 - ((hy + 0.5) / HALF_H) * 180;
+        const inLakesLat = latDegH >= 41.0 && latDegH <= 49.5;
         for (let hx = 0; hx < HALF_W; hx++) {
           let isLand = 0;
           if (hiResLandMask) {
@@ -469,7 +474,10 @@
               const gRow = (gy0 + dy) * GEO_W + gx0;
               sum += hiResLandMask[gRow] + hiResLandMask[gRow + 1] + hiResLandMask[gRow + 2] + hiResLandMask[gRow + 3];
             }
-            if (sum >= 256) isLand = 1;
+            const lonDegH = ((hx + 0.5) / HALF_W) * 360 - 180;
+            const inGreatLakesBox = inLakesLat && lonDegH >= -93.5 && lonDegH <= -75.0;
+            // Use 50% majority threshold inside the Great Lakes so Lake Erie & Ontario keep crisp water interiors
+            if (sum >= (inGreatLakesBox ? 2040 : 256)) isLand = 1;
           } else {
             const by = hy * 2;
             const bx = hx * 2;
@@ -611,6 +619,11 @@
           bathy += realRidge * (0.68 + 0.62 * fractureRidge);
           bathy -= realTrench * (0.85 + 0.30 * (1.0 - abyssBasin));
           bathy += Math.max(shelfBoost, shallowBank * (0.72 + 0.45 * abyssBasin));
+          // Sculpted freshwater basin gradient inside the Great Lakes (turquoise shores -> deep sapphire center)
+          if (landHalf[idx] < 0.5 && lonDeg >= -93.5 && lonDeg <= -75.0 && latDeg >= 41.0 && latDeg <= 49.5) {
+            const lakeDepthT = Math.min(1.0, d / 4.2);
+            bathy = 0.86 - lakeDepthT * 0.40 + abyssBasin * 0.06;
+          }
           if (landHalf[idx] > 0.5) bathy = Math.max(bathy, 0.94);
 
           halfOceanElev[idx] = Math.max(0.0, Math.min(1.0, bathy));
@@ -782,7 +795,211 @@
     }
   }
 
-  // Draws crisp 2× (2880×1440) Natural Earth 50m coastlines AND exact country border polygons
+  // Offline fallback vector polygons for the 5 Great Lakes (used ONLY if Natural Earth 50m lakes CDN is unreachable)
+  const GREAT_LAKES_FALLBACK = [
+    {
+      type: 'Feature', properties: { name: 'Lake Superior' },
+      geometry: { type: 'Polygon', coordinates: [[[-92.1, 46.78], [-90.8, 47.4], [-89.2, 48.25], [-87.5, 48.85], [-85.9, 48.78], [-84.9, 48.0], [-84.4, 46.9], [-84.6, 46.48], [-86.6, 46.45], [-88.3, 46.9], [-89.9, 46.62], [-91.2, 46.65], [-92.1, 46.78]]] }
+    },
+    {
+      type: 'Feature', properties: { name: 'Lake Michigan' },
+      geometry: { type: 'Polygon', coordinates: [[[-87.9, 45.8], [-86.8, 45.95], [-85.1, 45.9], [-84.85, 45.78], [-85.6, 45.15], [-86.4, 44.1], [-86.35, 42.9], [-86.85, 41.72], [-87.55, 41.72], [-87.85, 42.5], [-87.85, 43.8], [-87.4, 45.0], [-87.9, 45.8]]] }
+    },
+    {
+      type: 'Feature', properties: { name: 'Lake Huron' },
+      geometry: { type: 'Polygon', coordinates: [[[-84.7, 45.85], [-83.5, 46.15], [-81.7, 46.15], [-80.1, 45.3], [-79.9, 44.6], [-81.2, 44.6], [-81.7, 43.7], [-82.4, 43.02], [-82.65, 43.55], [-83.35, 44.05], [-83.9, 43.65], [-83.4, 44.8], [-84.2, 45.55], [-84.7, 45.85]]] }
+    },
+    {
+      type: 'Feature', properties: { name: 'Lake Erie' },
+      geometry: { type: 'Polygon', coordinates: [[[-83.45, 41.72], [-82.5, 42.1], [-81.1, 42.65], [-79.2, 42.88], [-78.88, 42.85], [-79.85, 42.2], [-81.4, 41.55], [-82.75, 41.42], [-83.45, 41.72]]] }
+    },
+    {
+      type: 'Feature', properties: { name: 'Lake Ontario' },
+      geometry: { type: 'Polygon', coordinates: [[[-79.8, 43.3], [-79.2, 43.72], [-77.5, 44.05], [-76.15, 44.18], [-76.15, 43.65], [-77.4, 43.28], [-79.05, 43.22], [-79.8, 43.3]]] }
+    }
+  ];
+
+  // Checks if a Natural Earth 50m lake feature belongs to the North American Great Lakes
+  function isGreatLakesFeature(feat) {
+    if (!feat || !feat.geometry) return false;
+    const p = feat.properties || {};
+    const nameStr = String(p.name_en || p.name || p.NAME || p.label || '').toLowerCase();
+    if (!/(superior|michigan|huron|erie|ontario|st\.?\s*clair)/.test(nameStr)) return false;
+
+    // Verify coordinates fall strictly inside the North American Great Lakes bounding box
+    const g = feat.geometry;
+    const sampleRing = g.type === 'Polygon'
+      ? (g.coordinates && g.coordinates[0])
+      : (g.type === 'MultiPolygon' && g.coordinates && g.coordinates[0] ? g.coordinates[0][0] : null);
+    if (!sampleRing || sampleRing.length === 0) return false;
+
+    let minLon = Infinity, maxLon = -Infinity, minLat = Infinity, maxLat = -Infinity;
+    for (let i = 0; i < sampleRing.length; i++) {
+      const lon = sampleRing[i][0];
+      const lat = sampleRing[i][1];
+      if (lon < minLon) minLon = lon;
+      if (lon > maxLon) maxLon = lon;
+      if (lat < minLat) minLat = lat;
+      if (lat > maxLat) maxLat = lat;
+    }
+    return minLon >= -94.0 && maxLon <= -74.5 && minLat >= 40.5 && maxLat <= 50.5;
+  }
+
+  // Winding-safe direct equirectangular Canvas2D polygon fill (preserves islands like Manitoulin & Isle Royale)
+  function drawDirectEquiFeature(ctx, feature, w, h) {
+    const geom = feature && feature.geometry;
+    if (!geom) return;
+    const polys = geom.type === 'Polygon'
+      ? [geom.coordinates]
+      : (geom.type === 'MultiPolygon' ? geom.coordinates : []);
+    ctx.beginPath();
+    for (let p = 0; p < polys.length; p++) {
+      const rings = polys[p];
+      for (let r = 0; r < rings.length; r++) {
+        const ring = rings[r];
+        for (let i = 0; i < ring.length; i++) {
+          const x = ((ring[i][0] + 180) / 360) * w;
+          const y = ((90 - ring[i][1]) / 180) * h;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+      }
+    }
+    ctx.fill('evenodd');
+  }
+
+  async function fetchGreatLakesFeatures() {
+    const urls = [
+      'https://cdn.jsdelivr.net/gh/nvkelso/natural-earth-vector@master/geojson/ne_50m_lakes.geojson',
+      'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_lakes.geojson'
+    ];
+    for (let i = 0; i < urls.length; i++) {
+      try {
+        const res = await fetch(urls[i]);
+        if (!res.ok) continue;
+        const geo = await res.json();
+        if (geo && Array.isArray(geo.features)) {
+          const lakes = geo.features.filter(isGreatLakesFeature);
+          if (lakes.length >= 4) return lakes;
+        }
+      } catch (e) { /* try fallback */ }
+    }
+    return GREAT_LAKES_FALLBACK;
+  }
+
+  // Links all 5 Great Lakes into one unified navigable inland sea basin on the coarse A* ocean mesh
+  function connectGreatLakesSeaBasin() {
+    if (typeof buildSeaNavGrid !== 'function') return;
+    buildSeaNavGrid();
+    if (typeof carveStraitCorridor !== 'function' || typeof seaNavWater === 'undefined' || typeof seaBasinGrid === 'undefined') {
+      return;
+    }
+
+    // Ensure narrow Lake Erie / Ontario centers register as navigable water & link the 4 Great Lakes channels
+    const lakeChannels = [
+      [-87.5, 47.7, -85.0, 46.8, 0], // Lake Superior spine
+      [-84.8, 46.5, -83.8, 46.0, 0], // St. Marys River (Superior <-> Huron)
+      [-85.4, 45.8, -84.2, 45.8, 0], // Straits of Mackinac (Michigan <-> Huron)
+      [-82.4, 43.1, -83.0, 41.9, 0], // St. Clair & Detroit River (Huron <-> Erie)
+      [-82.8, 41.9, -79.1, 42.8, 0], // Lake Erie spine
+      [-79.1, 42.8, -79.1, 43.4, 0], // Niagara River (Erie <-> Ontario)
+      [-79.2, 43.5, -76.5, 43.8, 0]  // Lake Ontario spine
+    ];
+    for (let i = 0; i < lakeChannels.length; i++) {
+      const ch = lakeChannels[i];
+      carveStraitCorridor(ch[0], ch[1], ch[2], ch[3], ch[4]);
+    }
+
+    // Re-run 8-connected sea basin flood-fill so all 5 Great Lakes share a single unified Basin ID
+    seaBasinGrid.fill(0);
+    let nextBasin = 1;
+    const queue = new Int32Array(NAV_SIZE);
+    for (let i = 0; i < NAV_SIZE; i++) {
+      if (!seaNavWater[i] || seaBasinGrid[i] !== 0) continue;
+      const bId = nextBasin++;
+      let head = 0, tail = 0;
+      queue[tail++] = i;
+      seaBasinGrid[i] = bId;
+
+      while (head < tail) {
+        const curr = queue[head++];
+        const cx = curr % NAV_W;
+        const cy = (curr - cx) / NAV_W;
+        for (let dy = -1; dy <= 1; dy++) {
+          const ny = cy + dy;
+          if (ny < 0 || ny >= NAV_H) continue;
+          const row = ny * NAV_W;
+          for (let dx = -1; dx <= 1; dx++) {
+            if (dx === 0 && dy === 0) continue;
+            const nIdx = row + wrapNavX(cx + dx);
+            if (seaNavWater[nIdx] && seaBasinGrid[nIdx] === 0) {
+              seaBasinGrid[nIdx] = bId;
+              queue[tail++] = nIdx;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // Carves the Great Lakes water mask into 1440×720 simulation grids across any era & keeps capitals on dry land
+  function carveGreatLakesIntoSimGrids(forceLiveSync) {
+    if (!greatLakesMask1440) return;
+
+    let baseModified = false;
+    let liveModified = false;
+    for (let i = 0; i < GRID_SIZE; i++) {
+      if (!greatLakesMask1440[i]) continue;
+      if (state.baseOwnerGrid[i] !== WATER_ID) {
+        state.baseOwnerGrid[i] = WATER_ID;
+        baseModified = true;
+      }
+      if (forceLiveSync || state.ownerGrid[i] !== WATER_ID) {
+        if (state.ownerGrid[i] !== WATER_ID) liveModified = true;
+        state.ownerGrid[i] = WATER_ID;
+        state.controlGrid[i] = WATER_ID;
+      }
+    }
+
+    // Re-snap any COUNTRY_DEFS capital (e.g. Toronto on Lake Ontario) if it landed on a carved lake pixel
+    if (baseModified && typeof COUNTRY_DEFS !== 'undefined' && typeof snapToEmpireCell === 'function') {
+      for (let i = 0; i < COUNTRY_DEFS.length; i++) {
+        const def = COUNTRY_DEFS[i];
+        if (!def || !def._projCap) continue;
+        const cIdx = def._projCap.y * GRID_W + def._projCap.x;
+        if (state.baseOwnerGrid[cIdx] !== i) {
+          def._projCap = snapToEmpireCell(i, def._projCap.x, def._projCap.y, state.baseOwnerGrid);
+        }
+      }
+    }
+
+    if (baseModified) {
+      connectGreatLakesSeaBasin();
+    }
+
+    if ((liveModified || forceLiveSync) && state.empires && state.empires.length > 0) {
+      if (typeof snapToEmpireCell === 'function' && typeof gridToVec3 === 'function') {
+        for (let i = 0; i < state.empires.length; i++) {
+          const emp = state.empires[i];
+          if (!emp || !emp.alive) continue;
+          const cIdx = emp.capY * GRID_W + emp.capX;
+          if (state.ownerGrid[cIdx] !== emp.id) {
+            const pt = snapToEmpireCell(emp.id, emp.capX, emp.capY, state.ownerGrid);
+            emp.capX = pt.x;
+            emp.capY = pt.y;
+            emp.capVec = gridToVec3(emp.capX, emp.capY, GLOBE_RADIUS * 1.004);
+          }
+        }
+      }
+      if (typeof rebuildComponents === 'function') rebuildComponents();
+      if (typeof recomputeStats === 'function') recomputeStats(state.phase === 'selecting');
+      state.frontierCache = null;
+      state.homeFrontierCache = null;
+    }
+  }
+
+  // Draws crisp 2× (2880×1440) Natural Earth 50m coastlines, Great Lakes & exact country border polygons
   // without stamping giant fake circles over microstates or island nations
   async function bakeVectorCoastlinesAsync() {
     if (vectorBakeStarted || typeof d3 === 'undefined' || typeof topojson === 'undefined') return;
@@ -792,6 +1009,7 @@
         'https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json',
         'https://unpkg.com/world-atlas@2/countries-50m.json'
       ];
+      const lakesPromise = fetchGreatLakesFeatures();
       let world = null;
       for (let i = 0; i < urls.length; i++) {
         try {
@@ -802,6 +1020,7 @@
           }
         } catch (e) { /* try fallback */ }
       }
+      const greatLakesFeats = await lakesPromise;
       if (!world) return;
 
       const countriesGeo = topojson.feature(world, world.objects.countries);
@@ -823,8 +1042,48 @@
       pathGen(countriesGeo);
       mCtx.fill();
 
-      // 2. Scanline-rasterize exact 2× (2880×1440) country IDs (normal states first, microstates/enclaves on top)
+      // 1B. Carve the 5 North American Great Lakes out of the 2880×1440 land mask & build 1440×720 water mask
       const vecSize = GEO_W * GEO_H;
+      if (greatLakesFeats && greatLakesFeats.length > 0) {
+        const lakeCanvas = document.createElement('canvas');
+        lakeCanvas.width = GEO_W;
+        lakeCanvas.height = GEO_H;
+        const lCtx = lakeCanvas.getContext('2d');
+        lCtx.fillStyle = '#000000';
+        lCtx.fillRect(0, 0, GEO_W, GEO_H);
+        lCtx.fillStyle = '#ffffff';
+
+        mCtx.fillStyle = '#000000';
+        for (let i = 0; i < greatLakesFeats.length; i++) {
+          drawDirectEquiFeature(mCtx, greatLakesFeats[i], GEO_W, GEO_H);
+          drawDirectEquiFeature(lCtx, greatLakesFeats[i], GEO_W, GEO_H);
+        }
+
+        const lakeImg = lCtx.getImageData(0, 0, GEO_W, GEO_H).data;
+        greatLakesMask2x = new Uint8Array(vecSize);
+        for (let i = 0, p = 0; i < vecSize; i++, p += 4) {
+          greatLakesMask2x[i] = lakeImg[p];
+        }
+
+        // Downsample 2880×1440 lakes -> 1440×720 simulation water mask (cell is lake if ≥2 of 4 subpixels are lake)
+        greatLakesMask1440 = new Uint8Array(GRID_SIZE);
+        for (let y = 0; y < GRID_H; y++) {
+          const sRow = y * GRID_W;
+          const gRow0 = (y * 2) * GEO_W;
+          const gRow1 = gRow0 + GEO_W;
+          for (let x = 0; x < GRID_W; x++) {
+            const gx = x * 2;
+            const hits =
+              (greatLakesMask2x[gRow0 + gx] >= 128 ? 1 : 0) +
+              (greatLakesMask2x[gRow0 + gx + 1] >= 128 ? 1 : 0) +
+              (greatLakesMask2x[gRow1 + gx] >= 128 ? 1 : 0) +
+              (greatLakesMask2x[gRow1 + gx + 1] >= 128 ? 1 : 0);
+            if (hits >= 2) greatLakesMask1440[sRow + x] = 1;
+          }
+        }
+      }
+
+      // 2. Scanline-rasterize exact 2× (2880×1440) country IDs (normal states first, microstates/enclaves on top)
       const vecOwner = new Uint8Array(vecSize);
       vecOwner.fill(255);
 
@@ -935,6 +1194,13 @@
         }
         vecOwner.set(healed);
 
+        // Carve Great Lakes out of 2026 2× vector owner BEFORE water dilation so lake shores get crisp country outlines
+        if (greatLakesMask2x) {
+          for (let i = 0; i < vecSize; i++) {
+            if (greatLakesMask2x[i] >= 128) vecOwner[i] = 255;
+          }
+        }
+
         // 2-pass water-only dilation so anti-aliased 2× shorelines never sample ocean fallback
         let dilA = vecOwner;
         let dilB = new Uint8Array(vecSize);
@@ -980,6 +1246,9 @@
         vectorLandMask[i] = maskData[p];
       }
 
+      // Carve Great Lakes into live 1440×720 simulation grids & link unified Great Lakes naval basin
+      carveGreatLakesIntoSimGrids(true);
+
       bakeGeoTexture(vectorLandMask);
       syncOwnerAndPaletteTextures(true);
     } catch (err) {
@@ -1002,6 +1271,11 @@
       finalArr = rawOwnerArr;
     } else {
       let dilA = new Uint8Array(rawOwnerArr);
+      if (greatLakesMask2x) {
+        for (let i = 0; i < vecSize; i++) {
+          if (greatLakesMask2x[i] >= 128) dilA[i] = 255;
+        }
+      }
       let dilB = new Uint8Array(vecSize);
       for (let pass = 0; pass < 2; pass++) {
         const src = pass === 0 ? dilA : dilB;
@@ -1979,11 +2253,11 @@
   function syncVisualToggleButtons() {
     const hd = VISUAL_OPTS.hdEnabled;
     if (desktopGfxBtn) {
-      desktopGfxBtn.textContent = hd ? '✨ HD v10' : '✨ Classic';
+      desktopGfxBtn.textContent = hd ? '✨ HD v11' : '✨ Classic';
       desktopGfxBtn.classList.toggle('active', hd);
     }
     if (mobileGfxBtn) {
-      mobileGfxBtn.textContent = hd ? '✨ Graphics: HD v10' : '✨ Graphics: Classic';
+      mobileGfxBtn.textContent = hd ? '✨ Graphics: HD v11' : '✨ Graphics: Classic';
       mobileGfxBtn.classList.toggle('active', hd);
     }
   }
@@ -2129,7 +2403,7 @@
     hookRenderLoop();
 
     window.FRONTLINES_VISUALS = {
-      version: 10,
+      version: 11,
       opts: VISUAL_OPTS,
       setHD(enabled) {
         VISUAL_OPTS.hdEnabled = !!enabled;
@@ -2159,11 +2433,13 @@
       },
       setScenarioVectorOwner(rawArr) {
         customScenarioActive = true;
+        carveGreatLakesIntoSimGrids(false);
         uploadVectorOwnerData(rawArr, false);
         syncOwnerAndPaletteTextures(true);
       },
       restore2026VectorOwner() {
         customScenarioActive = false;
+        carveGreatLakesIntoSimGrids(false);
         if (vectorOwner2026) {
           uploadVectorOwnerData(vectorOwner2026, true);
         }
