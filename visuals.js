@@ -1,5 +1,5 @@
 // =============================================================================
-// FRONTLINES: WORLD 3D — HD GRAPHICS & VECTOR-SHARP GLOBE ENGINE (visuals.js v8)
+// FRONTLINES: WORLD 3D — HD GRAPHICS & VECTOR-SHARP GLOBE ENGINE (visuals.js v9)
 // Standalone visual upgrade module that hooks cleanly into index.html.
 // Features:
 //   • Crisp 2× (2880×1440) Natural Earth 50m vector coastlines, borders & microstates
@@ -1616,6 +1616,231 @@
   }
 
   // ===========================================================================
+  // 6. UPGRADE GLOBE GEOMETRY & MATERIAL SWITCHING (HD <-> CLASSIC)
+  // ===========================================================================
+  const originalRebuildMapTexture = typeof window.rebuildMapTexture === 'function'
+    ? window.rebuildMapTexture
+    : null;
+
+  function upgradeGlobeGeometryAndMaterial() {
+    globeClassicMat = globeMesh.material;
+    buildHDGlobeMaterial();
+
+    // Smoother sphere mesh for crisp horizon curvature without extra simulation cost
+    if (globeMesh.geometry) globeMesh.geometry.dispose();
+    globeMesh.geometry = new THREE.SphereGeometry(GLOBE_RADIUS, 96, 64);
+
+    applyVisualModeState();
+  }
+
+  function applyVisualModeState() {
+    const hd = VISUAL_OPTS.hdEnabled;
+
+    if (hd) {
+      globeMesh.material = globeHDMat;
+      if (hdUniforms) {
+        hdUniforms.uReliefEnabled.value = VISUAL_OPTS.reliefEnabled ? 1.0 : 0.0;
+      }
+      if (innerAtmosMesh) innerAtmosMesh.visible = VISUAL_OPTS.atmosphereEnabled;
+      if (starFieldMesh) starFieldMesh.visible = VISUAL_OPTS.starsEnabled;
+      if (classicStarsObj) classicStarsObj.visible = !VISUAL_OPTS.starsEnabled;
+      if (geoBaked && state.phase !== 'loading') {
+        syncOwnerAndPaletteTextures(true);
+      }
+    } else {
+      globeMesh.material = globeClassicMat;
+      state.oceanBuffer32.set(classicOceanBuffer32);
+      if (cloudMesh) cloudMesh.visible = false;
+      if (innerAtmosMesh) innerAtmosMesh.visible = false;
+      if (starFieldMesh) starFieldMesh.visible = false;
+      if (classicStarsObj) classicStarsObj.visible = true;
+      if (originalRebuildMapTexture && state.phase !== 'loading') {
+        originalRebuildMapTexture();
+      }
+    }
+
+    syncVisualToggleButtons();
+  }
+
+  // ===========================================================================
+  // 7. TIGHT EDGE-ONLY ORBITAL ATMOSPHERE, MILKY WAY STARS & 80%-ZOOM CLOUDS
+  // ===========================================================================
+  function buildEnhancedAtmosphereAndStars() {
+    // Locate original classic starfield so we can toggle it cleanly
+    for (let i = 0; i < scene.children.length; i++) {
+      if (scene.children[i] instanceof THREE.Points) {
+        classicStarsObj = scene.children[i];
+        break;
+      }
+    }
+
+    // Multi-spectral starfield with subtle diagonal Milky Way band
+    const starCount = 2600;
+    const positions = new Float32Array(starCount * 3);
+    const colors = new Float32Array(starCount * 3);
+    const palette = [
+      [0.72, 0.85, 1.00], // blue-white
+      [0.96, 0.98, 1.00], // pure white
+      [1.00, 0.92, 0.78], // warm gold
+      [0.62, 0.86, 0.98]  // cyan tint
+    ];
+
+    for (let i = 0; i < starCount; i++) {
+      const inBand = i < 1100;
+      const r = 110 + Math.random() * 85;
+      let theta = Math.random() * Math.PI * 2;
+      let lat = inBand
+        ? ((Math.random() + Math.random() + Math.random()) / 3 - 0.5) * 0.42
+        : Math.asin(2 * Math.random() - 1);
+
+      let x = r * Math.cos(lat) * Math.cos(theta);
+      let y = r * Math.sin(lat);
+      let z = r * Math.cos(lat) * Math.sin(theta);
+
+      if (inBand) {
+        // Tilt Milky Way plane diagonally across the sky
+        const tilt = 0.62;
+        const ny = y * Math.cos(tilt) - z * Math.sin(tilt);
+        const nz = y * Math.sin(tilt) + z * Math.cos(tilt);
+        y = ny;
+        z = nz;
+      }
+
+      positions[i * 3] = x;
+      positions[i * 3 + 1] = y;
+      positions[i * 3 + 2] = z;
+
+      const c = palette[i % palette.length];
+      const bright = inBand ? (0.45 + Math.random() * 0.45) : (0.55 + Math.random() * 0.45);
+      colors[i * 3] = c[0] * bright;
+      colors[i * 3 + 1] = c[1] * bright;
+      colors[i * 3 + 2] = c[2] * bright;
+    }
+
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    starGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    const starMat = new THREE.PointsMaterial({
+      size: 0.52,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.82,
+      depthWrite: false
+    });
+    starFieldMesh = new THREE.Points(starGeo, starMat);
+    scene.add(starFieldMesh);
+
+    if (classicStarsObj) classicStarsObj.visible = !VISUAL_OPTS.starsEnabled;
+
+    // Tight horizon-only Fresnel atmosphere rim (never washes out interior continents)
+    innerAtmosUniforms = {
+      uSunDir: { value: new THREE.Vector3(0.75, 0.42, 0.50).normalize() },
+      uStrength: { value: 1.0 }
+    };
+
+    const innerGeo = new THREE.SphereGeometry(GLOBE_RADIUS * 1.008, 72, 48);
+    const innerMat = new THREE.ShaderMaterial({
+      uniforms: innerAtmosUniforms,
+      vertexShader: `
+        varying vec3 vNormal;
+        varying vec3 vWorldPos;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          vNormal = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uSunDir;
+        uniform float uStrength;
+        varying vec3 vNormal;
+        varying vec3 vWorldPos;
+        void main() {
+          vec3 N = normalize(vNormal);
+          vec3 V = normalize(cameraPosition - vWorldPos);
+          float fresnel = pow(1.0 - max(dot(N, V), 0.0), 4.6);
+          float sunSide = 0.52 + 0.48 * smoothstep(-0.25, 0.75, dot(N, normalize(uSunDir)));
+          vec3 col = mix(vec3(0.14, 0.48, 0.92), vec3(0.42, 0.84, 1.0), fresnel);
+          float intensity = fresnel * sunSide * 0.72 * uStrength;
+          gl_FragColor = vec4(col * intensity, 1.0);
+        }
+      `,
+      blending: THREE.AdditiveBlending,
+      side: THREE.FrontSide,
+      transparent: true,
+      depthWrite: false
+    });
+    innerAtmosMesh = new THREE.Mesh(innerGeo, innerMat);
+    innerAtmosMesh.visible = VISUAL_OPTS.atmosphereEnabled;
+    scene.add(innerAtmosMesh);
+  }
+
+  function buildCloudLayer() {
+    const cw = 512;
+    const ch = 256;
+    const cCanvas = document.createElement('canvas');
+    cCanvas.width = cw;
+    cCanvas.height = ch;
+    const cCtx = cCanvas.getContext('2d');
+    const cImg = cCtx.createImageData(cw, ch);
+    const d = cImg.data;
+
+    for (let y = 0; y < ch; y++) {
+      const latRad = (0.5 - (y + 0.5) / ch) * Math.PI;
+      const cosLat = Math.cos(latRad);
+      const sy = Math.sin(latRad);
+      for (let x = 0; x < cw; x++) {
+        const lonRad = ((x + 0.5) / cw) * Math.PI * 2 - Math.PI;
+        const sx = Math.cos(lonRad) * cosLat;
+        const sz = Math.sin(lonRad) * cosLat;
+
+        const swirl = fbm3D(sx * 3.1 + 1.4, sy * 3.1 - 0.8, sz * 3.1 + 2.2, 3);
+        const wisp = fbm3D((sx + swirl * 0.55) * 4.8, (sy - swirl * 0.35) * 6.0, (sz + swirl * 0.55) * 4.8, 4);
+        const alpha = Math.max(0, Math.min(1, (wisp - 0.53) * 3.2));
+        const p = (y * cw + x) * 4;
+        d[p] = 232;
+        d[p + 1] = 244;
+        d[p + 2] = 255;
+        d[p + 3] = Math.round(alpha * alpha * 255);
+      }
+    }
+
+    cCtx.putImageData(cImg, 0, 0);
+    const cloudTex = new THREE.CanvasTexture(cCanvas);
+    cloudTex.minFilter = THREE.LinearFilter;
+    cloudTex.magFilter = THREE.LinearFilter;
+    cloudTex.wrapS = THREE.RepeatWrapping;
+
+    cloudMat = new THREE.MeshBasicMaterial({
+      map: cloudTex,
+      transparent: true,
+      opacity: 0.0,
+      depthWrite: false
+    });
+    const cloudGeo = new THREE.SphereGeometry(GLOBE_RADIUS * 1.013, 64, 48);
+    cloudMesh = new THREE.Mesh(cloudGeo, cloudMat);
+    cloudMesh.visible = false;
+    scene.add(cloudMesh);
+  }
+
+  // ===========================================================================
+  // 8. ENHANCED MAP TEXTURE SYNC (REPLACES FLAT CANVAS REBUILD IN HD MODE)
+  // ===========================================================================
+  function enhancedRebuildMapTexture() {
+    if (!VISUAL_OPTS.hdEnabled) {
+      if (originalRebuildMapTexture) originalRebuildMapTexture();
+      return;
+    }
+    if (!geoBaked && state.phase !== 'loading') {
+      bakeGeoTexture(vectorLandMask);
+      bakeVectorCoastlinesAsync();
+    }
+    syncOwnerAndPaletteTextures(false);
+    state.mapDirty = false;
+  }
+
+  // ===========================================================================
   // 9. LIVE HD / CLASSIC TOGGLE BUTTONS & COMPACT MOBILE DIPLOMACY STYLING
   // ===========================================================================
   let desktopGfxBtn = null;
@@ -1686,11 +1911,11 @@
   function syncVisualToggleButtons() {
     const hd = VISUAL_OPTS.hdEnabled;
     if (desktopGfxBtn) {
-      desktopGfxBtn.textContent = hd ? '✨ HD v8' : '✨ Classic';
+      desktopGfxBtn.textContent = hd ? '✨ HD v9' : '✨ Classic';
       desktopGfxBtn.classList.toggle('active', hd);
     }
     if (mobileGfxBtn) {
-      mobileGfxBtn.textContent = hd ? '✨ Graphics: HD v8' : '✨ Graphics: Classic';
+      mobileGfxBtn.textContent = hd ? '✨ Graphics: HD v9' : '✨ Graphics: Classic';
       mobileGfxBtn.classList.toggle('active', hd);
     }
   }
@@ -1836,7 +2061,7 @@
     hookRenderLoop();
 
     window.FRONTLINES_VISUALS = {
-      version: 8,
+      version: 9,
       opts: VISUAL_OPTS,
       setHD(enabled) {
         VISUAL_OPTS.hdEnabled = !!enabled;
