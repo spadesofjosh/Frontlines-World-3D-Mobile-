@@ -1,13 +1,15 @@
 // =============================================================================
-// FRONTLINES: WORLD 3D — GRAPHICS & ATMOSPHERE ENGINE (visuals.js v2)
-// Standalone visual upgrade module that hooks into index.html cleanly.
+// FRONTLINES: WORLD 3D — HD GRAPHICS & VECTOR-SHARP GLOBE ENGINE (visuals.js v3)
+// Standalone visual upgrade module that hooks cleanly into index.html.
 // Features:
-//   • Real-coastline bathymetry (luminous continental shelves & ocean depth)
-//   • Geo-accurate shaded relief & 3D bump mapping (35 real mountain belts)
-//   • Water-only ocean specular reflections (gleaming seas, matte nations)
-//   • Procedural drifting cloud sphere with automatic tactical zoom-fade
-//   • Dual-layer Rayleigh orbital atmosphere & multi-spectral Milky Way stars
-//   • Automatic live HD / Classic toggle button in the Game menu
+//   • Crisp 2× (2880×1440) Natural Earth 50m vector coastlines & bathymetry
+//   • Real-time GPU sub-pixel anti-aliased internal borders (works on dynamic conquests!)
+//   • Borders & coastlines rendered crisp ON TOP of relief (never washed out)
+//   • Strictly water-only, toned-down side-angled orbital sun gleam (0% glare on land)
+//   • Geo-accurate shaded mountain relief (35 real mountain belts) with zero bump-map moiré
+//   • Clouds hidden during play — only fade in once zoomed ≥80% of the way out
+//   • Tight edge-only orbital atmosphere rim & multi-spectral Milky Way starfield
+//   • Built-in live HD / Classic toggle in the Game menu
 // =============================================================================
 
 (function initFrontlinesVisuals() {
@@ -31,37 +33,62 @@
     cloudsEnabled: true,
     atmosphereEnabled: true,
     starsEnabled: true,
-    bumpScale: 0.38,
-    cloudMaxOpacity: 0.56
+    cloudStartZoomFrac: 0.80, // Clouds stay 100% hidden until zoomed 80% of the way out
+    cloudMaxOpacity: 0.34
   };
 
+  // High-res static geography canvas (exact 2× of 1440×720 simulation grid)
+  const GEO_W = GRID_W * 2; // 2880
+  const GEO_H = GRID_H * 2; // 1440
   const HALF_W = GRID_W >> 1; // 720
   const HALF_H = GRID_H >> 1; // 360
   const HALF_SIZE = HALF_W * HALF_H;
 
-  // Preserve original flat ocean buffer & classic scene objects for instant HD/Classic switching
+  // Preserve original classic material & scene objects for instant HD <-> Classic switching
   const classicOceanBuffer32 = new Uint32Array(state.oceanBuffer32);
-  const hdOceanBuffer32 = new Uint32Array(GRID_SIZE);
-
-  const landShadeLUT = new Float32Array(GRID_SIZE);
-  const landPeakLUT = new Uint8Array(GRID_SIZE);
-  landShadeLUT.fill(1.0);
-
-  let terrainBaked = false;
-  let bumpTexture = null;
-  let specularTexture = null;
-  let globePhongMat = null;
   let globeClassicMat = null;
+  let globeHDMat = null;
+  let hdUniforms = null;
+
+  let geoTexture = null;
+  let ownerTexture = null;
+  let paletteTexture = null;
+  let ownerData = new Uint8Array(GRID_SIZE * 4);
+  let paletteData = new Uint8Array(256 * 2 * 4);
+
+  // Reusable scratch buffers for fast 2-pixel coastal color/owner dilation (zero GC)
+  let dilSrcOwner = new Uint8Array(GRID_SIZE);
+  let dilDstOwner = new Uint8Array(GRID_SIZE);
+  let dilSrcFlash = new Uint8Array(GRID_SIZE);
+  let dilDstFlash = new Uint8Array(GRID_SIZE);
+  let dilSrcFlags = new Uint8Array(GRID_SIZE);
+  let dilDstFlags = new Uint8Array(GRID_SIZE);
+  let dilSrcCtrl = new Uint8Array(GRID_SIZE);
+  let dilDstCtrl = new Uint8Array(GRID_SIZE);
+
+  let geoBaked = false;
+  let vectorBakeStarted = false;
+  let vectorLandMask = null; // Uint8Array(GEO_W * GEO_H) from Natural Earth 50m vector polygons
+
   let cloudMesh = null;
   let cloudMat = null;
   let innerAtmosMesh = null;
   let innerAtmosUniforms = null;
   let starFieldMesh = null;
   let classicStarsObj = null;
-  let classicAmbientObj = null;
-  let sunLight = null;
-  let rimLight = null;
-  let hemiLight = null;
+
+  // Pulse-skip cache so 60 FPS red/blue border flashing doesn't stall the CPU
+  let lastOwnerSyncState = {
+    tick: -1,
+    phase: '',
+    hover: -2,
+    diplo: -2,
+    displayMode: '',
+    alliances: -1,
+    offLen: -1,
+    redSize: -1,
+    blueSize: -1
+  };
 
   // ===========================================================================
   // 1. DETERMINISTIC 3D SPHERICAL NOISE (ZERO SEAMS AT DATELINE OR POLES)
@@ -129,7 +156,6 @@
     );
   }
 
-  // Normalized fBM mapped cleanly across ~[0, 1] with strong contrast
   function fbm3D(x, y, z, octaves) {
     let sum = 0;
     let amp = 0.52;
@@ -141,7 +167,7 @@
       freq *= 2.06;
       amp *= 0.5;
     }
-    return Math.max(0, Math.min(1, 0.5 + (sum / norm) * 1.45));
+    return Math.max(0, Math.min(1, 0.5 + (sum / norm) * 1.42));
   }
 
   function ridged3D(x, y, z, octaves) {
@@ -164,47 +190,41 @@
   // Format: [lonDeg, latDeg, radLonDeg, radLatDeg, peakWeight, tiltDeg]
   // ===========================================================================
   const MOUNTAIN_BELTS = [
-    // Asia — Himalayas, Tibet, Central & East Asia
     [86.0, 29.0, 13.5, 4.4, 1.00, -18],   // Himalayas
     [89.5, 34.0, 15.5, 7.2, 0.84, -5],    // Tibetan Plateau
     [73.5, 36.8, 9.5, 5.2, 0.94, 16],     // Karakoram / Pamir / Hindu Kush
     [82.5, 41.8, 12.5, 3.6, 0.78, 8],     // Tian Shan
     [92.0, 48.5, 11.5, 4.2, 0.68, -16],   // Altai Mountains
-    [136.0, 64.5, 17.0, 7.5, 0.62, -12],  // Verkhoyansk / East Siberia
-    [138.0, 36.5, 3.2, 4.4, 0.72, 28],    // Japanese Alps
-    [101.5, 25.0, 6.5, 7.5, 0.66, -14],   // Hengduan / Yunnan Highlands
-    // South America — Andes & Brazilian Highlands
+    [136.0, 64.5, 17.0, 7.5, 0.60, -12],  // Verkhoyansk / East Siberia
+    [138.0, 36.5, 3.2, 4.4, 0.70, 28],    // Japanese Alps
+    [101.5, 25.0, 6.5, 7.5, 0.65, -14],   // Hengduan / Yunnan Highlands
     [-75.5, -5.0, 4.5, 13.0, 0.92, -18],  // Northern Andes
     [-68.8, -20.0, 5.2, 11.5, 0.98, -8],  // Central Andes & Altiplano
     [-71.5, -40.5, 3.8, 13.5, 0.90, 5],   // Southern Patagonian Andes
-    [-46.0, -18.0, 8.5, 7.5, 0.46, 20],   // Brazilian Highlands
-    // North America — Rockies, Sierra, Cascades, Appalachians
+    [-46.0, -18.0, 8.5, 7.5, 0.44, 20],   // Brazilian Highlands
     [-112.5, 46.5, 9.5, 13.5, 0.86, -28], // Rocky Mountains
     [-145.5, 62.0, 14.5, 5.0, 0.82, -10], // Alaska Range & Yukon
-    [-120.5, 40.5, 4.5, 9.5, 0.76, -14],  // Cascades & Sierra Nevada
-    [-103.5, 23.0, 6.5, 8.8, 0.74, -25],  // Sierra Madre
-    [-80.0, 37.5, 4.2, 7.8, 0.50, 32],    // Appalachians
-    // Europe & Caucasus
+    [-120.5, 40.5, 4.5, 9.5, 0.74, -14],  // Cascades & Sierra Nevada
+    [-103.5, 23.0, 6.5, 8.8, 0.72, -25],  // Sierra Madre
+    [-80.0, 37.5, 4.2, 7.8, 0.48, 32],    // Appalachians
     [10.5, 46.5, 6.5, 2.8, 0.92, 12],     // Alps
-    [0.5, 42.6, 3.8, 1.9, 0.70, -10],     // Pyrenees
-    [13.5, 42.5, 2.3, 4.6, 0.58, -32],    // Apennines
-    [23.5, 44.5, 6.8, 4.4, 0.64, -20],    // Carpathians & Balkans
+    [0.5, 42.6, 3.8, 1.9, 0.68, -10],     // Pyrenees
+    [13.5, 42.5, 2.3, 4.6, 0.56, -32],    // Apennines
+    [23.5, 44.5, 6.8, 4.4, 0.62, -20],    // Carpathians & Balkans
     [13.8, 64.5, 5.6, 8.8, 0.72, 24],     // Scandinavian Mountains
-    [44.0, 42.5, 5.8, 2.5, 0.88, -22],    // Caucasus
-    [59.5, 60.0, 3.4, 11.5, 0.58, 4],     // Ural Mountains
-    // Middle East & Africa
-    [35.0, 39.0, 8.8, 3.2, 0.68, 4],      // Anatolian Plateau & Taurus
-    [51.5, 32.5, 9.8, 5.6, 0.80, -32],    // Zagros & Iranian Plateau
-    [-4.0, 32.5, 9.2, 2.9, 0.72, 15],     // Atlas Mountains
-    [39.0, 9.5, 5.8, 5.6, 0.84, 10],      // Ethiopian Highlands
-    [35.0, -3.5, 4.6, 8.8, 0.68, 8],      // East African Rift
-    [28.5, -29.5, 4.6, 4.2, 0.62, 20],    // Drakensberg
-    // Oceania & Polar Caps
-    [148.5, -28.0, 4.2, 11.5, 0.52, 10],  // Great Dividing Range
-    [170.5, -43.5, 3.2, 4.4, 0.82, 32],   // New Zealand Southern Alps
-    [141.0, -5.2, 7.8, 2.6, 0.76, -12],   // New Guinea Highlands
-    [-42.0, 72.5, 16.0, 9.5, 0.72, 0],    // Greenland Ice Dome
-    [45.0, -80.5, 95.0, 12.5, 0.74, 0]    // Antarctic Polar Plateau
+    [44.0, 42.5, 5.8, 2.5, 0.86, -22],    // Caucasus
+    [59.5, 60.0, 3.4, 11.5, 0.56, 4],     // Ural Mountains
+    [35.0, 39.0, 8.8, 3.2, 0.66, 4],      // Anatolian Plateau & Taurus
+    [51.5, 32.5, 9.8, 5.6, 0.78, -32],    // Zagros & Iranian Plateau
+    [-4.0, 32.5, 9.2, 2.9, 0.70, 15],     // Atlas Mountains
+    [39.0, 9.5, 5.8, 5.6, 0.82, 10],      // Ethiopian Highlands
+    [35.0, -3.5, 4.6, 8.8, 0.66, 8],      // East African Rift
+    [28.5, -29.5, 4.6, 4.2, 0.60, 20],    // Drakensberg
+    [148.5, -28.0, 4.2, 11.5, 0.50, 10],  // Great Dividing Range
+    [170.5, -43.5, 3.2, 4.4, 0.80, 32],   // New Zealand Southern Alps
+    [141.0, -5.2, 7.8, 2.6, 0.74, -12],   // New Guinea Highlands
+    [-42.0, 72.5, 16.0, 9.5, 0.70, 0],    // Greenland Ice Dome
+    [45.0, -80.5, 95.0, 12.5, 0.72, 0]    // Antarctic Polar Plateau
   ].map(b => {
     const rad = (b[5] * Math.PI) / 180;
     return {
@@ -238,12 +258,17 @@
   }
 
   // ===========================================================================
-  // 3. FAST COASTLINE BFS + BATHYMETRY + RELIEF + BUMP & SPECULAR MAPS
+  // 3. CRISP 2× (2880×1440) STATIC GEOGRAPHY TEXTURE (uGeoTex)
+  //    R = Vector Coastline Land Mask (anti-aliased Natural Earth 50m)
+  //    G = Smooth Directional Mountain Hillshade (land) / Seafloor Texture (water)
+  //    B = Smooth Continental Shelf Bathymetry (0 = abyss, 1 = shallow coast)
+  //    A = High-Altitude Alpine Peak Highlight (0..1)
   // ===========================================================================
-  function bakeTerrainAndBathymetry() {
+  function bakeGeoTexture(hiResLandMask) {
     try {
       const baseGrid = state.baseOwnerGrid;
 
+      // 1. Compute terrain height & ocean floor texture on 720×360 (smoothly upscaled)
       const halfLandElev = new Float32Array(HALF_SIZE);
       const halfOceanNoise = new Float32Array(HALF_SIZE);
 
@@ -263,41 +288,42 @@
           const mtnBelt = evaluateMountainWeight(lonDeg, latDeg);
           const ridge = ridged3D(sx * 10.5, sy * 10.5, sz * 10.5, 4);
           const broad = fbm3D(sx * 4.2 + 3.1, sy * 4.2 - 1.7, sz * 4.2 + 2.4, 3);
+          halfLandElev[hRow + hx] = Math.min(1.0, broad * 0.20 + ridge * (0.22 + mtnBelt * 0.85) + mtnBelt * 0.36);
 
-          const elev = Math.min(1.0, broad * 0.22 + ridge * (0.24 + mtnBelt * 0.85) + mtnBelt * 0.36);
-          halfLandElev[hRow + hx] = elev;
-
-          // Rich underwater mid-ocean ridges & abyssal basins
-          const seaFloor = fbm3D(sx * 5.4 - 4.2, sy * 5.4 + 1.9, sz * 5.4 - 2.6, 3);
-          const seaRidge = ridged3D(sx * 3.8 + 1.4, sy * 3.8 - 2.2, sz * 3.8 + 0.9, 2);
+          const seaFloor = fbm3D(sx * 5.2 - 4.2, sy * 5.2 + 1.9, sz * 5.2 - 2.6, 3);
+          const seaRidge = ridged3D(sx * 3.6 + 1.4, sy * 3.6 - 2.2, sz * 3.6 + 0.9, 2);
           halfOceanNoise[hRow + hx] = seaFloor * 0.65 + seaRidge * 0.35;
         }
       }
 
-      function sampleHalf(arr, x, y) {
-        const fx = x * 0.5 - 0.25;
-        const fy = y * 0.5 - 0.25;
-        const x0 = ((Math.floor(fx) % HALF_W) + HALF_W) % HALF_W;
-        const x1 = (x0 + 1) % HALF_W;
-        const y0 = Math.max(0, Math.min(HALF_H - 1, Math.floor(fy)));
-        const y1 = Math.min(HALF_H - 1, y0 + 1);
-        const tx = fx - Math.floor(fx);
-        const ty = Math.max(0, Math.min(1, fy - y0));
-        const r0 = y0 * HALF_W;
-        const r1 = y1 * HALF_W;
-        const top = arr[r0 + x0] * (1 - tx) + arr[r0 + x1] * tx;
-        const bot = arr[r1 + x0] * (1 - tx) + arr[r1 + x1] * tx;
-        return top * (1 - ty) + bot * ty;
+      // Compute smooth directional hillshade on 720×360 so terrain relief has zero pixel stair-stepping
+      const halfShade = new Float32Array(HALF_SIZE);
+      for (let hy = 0; hy < HALF_H; hy++) {
+        const row = hy * HALF_W;
+        const upRow = Math.max(0, hy - 1) * HALF_W;
+        const dnRow = Math.min(HALF_H - 1, hy + 1) * HALF_W;
+        for (let hx = 0; hx < HALF_W; hx++) {
+          const idx = row + hx;
+          const hL = halfLandElev[row + ((hx - 1 + HALF_W) % HALF_W)];
+          const hR = halfLandElev[row + ((hx + 1) % HALF_W)];
+          const hU = halfLandElev[upRow + hx];
+          const hD = halfLandElev[dnRow + hx];
+          const dx = (hR - hL) * 6.8;
+          const dy = (hD - hU) * 6.8;
+          const invLen = 1.0 / Math.sqrt(dx * dx + dy * dy + 1.0);
+          const nx = -dx * invLen;
+          const ny = -dy * invLen;
+          const nz = invLen;
+          const diff = nx * -0.62 + ny * -0.58 + nz * 0.52;
+          const elevLift = (halfLandElev[idx] - 0.35) * 0.32;
+          halfShade[idx] = Math.max(0.0, Math.min(1.0, 0.24 + Math.max(0, diff) * 0.66 + elevLift));
+        }
       }
 
-      // Coastal distance BFS for luminous continental shelves & inland relief bevel
+      // 2. Coastal distance BFS on 1440×720 for smooth continental shelf bathymetry
       const MAX_WATER_DIST = 34;
-      const MAX_LAND_DIST = 18;
       const waterDist = new Uint8Array(GRID_SIZE);
-      const landDist = new Uint8Array(GRID_SIZE);
       waterDist.fill(255);
-      landDist.fill(255);
-
       const queue = new Int32Array(GRID_SIZE);
       let qHead = 0;
       let qTail = 0;
@@ -341,212 +367,662 @@
         }
       }
 
-      qHead = 0;
-      qTail = 0;
-      for (let y = 1; y < GRID_H - 1; y++) {
-        const row = y * GRID_W;
-        for (let x = 0; x < GRID_W; x++) {
-          const idx = row + x;
-          if (baseGrid[idx] === WATER_ID) continue;
-          if (
-            baseGrid[row + wrapX(x - 1)] === WATER_ID ||
-            baseGrid[row + wrapX(x + 1)] === WATER_ID ||
-            baseGrid[idx - GRID_W] === WATER_ID ||
-            baseGrid[idx + GRID_W] === WATER_ID
-          ) {
-            landDist[idx] = 1;
-            queue[qTail++] = idx;
-          }
-        }
-      }
-      while (qHead < qTail) {
-        const curr = queue[qHead++];
-        const d = landDist[curr];
-        if (d >= MAX_LAND_DIST) continue;
-        const cx = curr % GRID_W;
-        const cy = (curr - cx) / GRID_W;
-        const row = cy * GRID_W;
-        const nextD = d + 1;
-
-        const nL = row + wrapX(cx - 1);
-        if (baseGrid[nL] !== WATER_ID && landDist[nL] === 255) { landDist[nL] = nextD; queue[qTail++] = nL; }
-        const nR = row + wrapX(cx + 1);
-        if (baseGrid[nR] !== WATER_ID && landDist[nR] === 255) { landDist[nR] = nextD; queue[qTail++] = nR; }
-        if (cy > 0) {
-          const nU = curr - GRID_W;
-          if (baseGrid[nU] !== WATER_ID && landDist[nU] === 255) { landDist[nU] = nextD; queue[qTail++] = nU; }
-        }
-        if (cy < GRID_H - 1) {
-          const nD = curr + GRID_W;
-          if (baseGrid[nD] !== WATER_ID && landDist[nD] === 255) { landDist[nD] = nextD; queue[qTail++] = nD; }
+      // Convert water distance to smooth shelf field on 1440×720
+      const shelfGrid = new Float32Array(GRID_SIZE);
+      for (let i = 0; i < GRID_SIZE; i++) {
+        if (baseGrid[i] !== WATER_ID) {
+          shelfGrid[i] = 1.0;
+        } else {
+          const wd = waterDist[i];
+          const t = wd >= MAX_WATER_DIST ? 1.0 : (wd - 1) / (MAX_WATER_DIST - 1);
+          shelfGrid[i] = Math.pow(1.0 - t, 2.25);
         }
       }
 
-      const fullHeight = new Float32Array(GRID_SIZE);
+      // Bilinear samplers for smooth 2× upscaling
+      function sampleHalf(arr, gx, gy) {
+        const fx = gx * 0.25 - 0.5;
+        const fy = gy * 0.25 - 0.5;
+        const x0 = ((Math.floor(fx) % HALF_W) + HALF_W) % HALF_W;
+        const x1 = (x0 + 1) % HALF_W;
+        const y0 = Math.max(0, Math.min(HALF_H - 1, Math.floor(fy)));
+        const y1 = Math.min(HALF_H - 1, y0 + 1);
+        const tx = fx - Math.floor(fx);
+        const ty = Math.max(0, Math.min(1, fy - y0));
+        const r0 = y0 * HALF_W;
+        const r1 = y1 * HALF_W;
+        return (arr[r0 + x0] * (1 - tx) + arr[r0 + x1] * tx) * (1 - ty) +
+               (arr[r1 + x0] * (1 - tx) + arr[r1 + x1] * tx) * ty;
+      }
 
-      const bumpCanvas = document.createElement('canvas');
-      bumpCanvas.width = GRID_W;
-      bumpCanvas.height = GRID_H;
-      const bumpCtx = bumpCanvas.getContext('2d');
-      const bumpImg = bumpCtx.createImageData(GRID_W, GRID_H);
-      const bumpBuf32 = new Uint32Array(bumpImg.data.buffer);
+      function sampleBaseBilinear(arr, gx, gy) {
+        const fx = gx * 0.5 - 0.25;
+        const fy = gy * 0.5 - 0.25;
+        const x0 = wrapX(Math.floor(fx));
+        const x1 = wrapX(x0 + 1);
+        const y0 = Math.max(0, Math.min(GRID_H - 1, Math.floor(fy)));
+        const y1 = Math.min(GRID_H - 1, y0 + 1);
+        const tx = fx - Math.floor(fx);
+        const ty = Math.max(0, Math.min(1, fy - y0));
+        const r0 = y0 * GRID_W;
+        const r1 = y1 * GRID_W;
+        return (arr[r0 + x0] * (1 - tx) + arr[r0 + x1] * tx) * (1 - ty) +
+               (arr[r1 + x0] * (1 - tx) + arr[r1 + x1] * tx) * ty;
+      }
 
-      const specCanvas = document.createElement('canvas');
-      specCanvas.width = GRID_W;
-      specCanvas.height = GRID_H;
-      const specCtx = specCanvas.getContext('2d');
-      const specImg = specCtx.createImageData(GRID_W, GRID_H);
-      const specBuf32 = new Uint32Array(specImg.data.buffer);
+      // 3. Build 2880×1440 RGBA canvas for uGeoTex
+      const geoCanvas = document.createElement('canvas');
+      geoCanvas.width = GEO_W;
+      geoCanvas.height = GEO_H;
+      const geoCtx = geoCanvas.getContext('2d');
+      const geoImg = geoCtx.createImageData(GEO_W, GEO_H);
+      const geoBuf32 = new Uint32Array(geoImg.data.buffer);
 
-      for (let y = 0; y < GRID_H; y++) {
-        const row = y * GRID_W;
-        const isEq = (y === (GRID_H >> 1));
-        const isLatLine = (y % 60 === 0);
-
-        for (let x = 0; x < GRID_W; x++) {
-          const idx = row + x;
-          const baseOwner = baseGrid[idx];
-
-          if (baseOwner === WATER_ID) {
-            const wd = waterDist[idx];
-            const depthT = wd >= MAX_WATER_DIST ? 1.0 : (wd - 1) / (MAX_WATER_DIST - 1);
-            const shelf = Math.pow(1.0 - depthT, 2.05);
-            const seaN = sampleHalf(halfOceanNoise, x, y);
-
-            // Vibrant oceanic navy with unmistakable glowing turquoise continental shelves & trenches
-            let r = 5 + shelf * 24 + seaN * 10;
-            let g = 14 + shelf * 66 + seaN * 20;
-            let b = 34 + shelf * 92 + seaN * 34;
-
-            // Crisp turquoise-cyan shoreline surf halo right along coasts
-            if (wd === 1) {
-              r += 18;
-              g += 46;
-              b += 58;
-            } else if (wd === 2) {
-              r += 9;
-              g += 24;
-              b += 32;
-            } else if (wd === 3) {
-              r += 4;
-              g += 11;
-              b += 16;
-            }
-
-            // Clean translucent lat/lon tactical graticule lines
-            if (isEq) {
-              r += 14;
-              g += 32;
-              b += 48;
-            } else if (isLatLine || (x % 60 === 0)) {
-              r += 6;
-              g += 14;
-              b += 24;
-            }
-
-            hdOceanBuffer32[idx] = packABGR(
-              Math.min(255, Math.round(r)),
-              Math.min(255, Math.round(g)),
-              Math.min(255, Math.round(b)),
-              255
-            );
-
-            // Smooth low-elevation ocean floor in bump map
-            const bumpVal = Math.round(8 + shelf * 14 + seaN * 6);
-            bumpBuf32[idx] = packABGR(bumpVal, bumpVal, bumpVal, 255);
-
-            // Strong specular water mask so sunlight visibly gleams off the oceans
-            const specVal = Math.min(255, Math.round(195 + shelf * 55 + (seaN - 0.5) * 32));
-            specBuf32[idx] = packABGR(specVal, specVal, specVal, 255);
-            fullHeight[idx] = 0.0;
+      for (let gy = 0; gy < GEO_H; gy++) {
+        const gRow = gy * GEO_W;
+        const by = gy >> 1;
+        const bRow = by * GRID_W;
+        for (let gx = 0; gx < GEO_W; gx++) {
+          const gIdx = gRow + gx;
+          let landVal;
+          if (hiResLandMask) {
+            landVal = hiResLandMask[gIdx];
           } else {
-            const ld = landDist[idx];
-            const inlandT = ld >= MAX_LAND_DIST ? 1.0 : Math.min(1.0, ld / 5.0);
-            const rawElev = sampleHalf(halfLandElev, x, y);
-            const h = 0.14 + rawElev * (0.40 + 0.60 * inlandT);
-            fullHeight[idx] = h;
-
-            const bumpVal = Math.min(255, Math.round(42 + h * 212));
-            bumpBuf32[idx] = packABGR(bumpVal, bumpVal, bumpVal, 255);
-
-            // Continents stay rich & matte; Antarctic ice cap gets a subtle icy sheen
-            const specVal = baseOwner === ICE_ID ? 85 : 8;
-            specBuf32[idx] = packABGR(specVal, specVal, specVal, 255);
-
-            // Alpine crest snow-tint for major ranges (Himalayas, Andes, Alps, Rockies, Greenland)
-            landPeakLUT[idx] = h > 0.64 ? Math.min(255, Math.round((h - 0.64) * 700)) : 0;
+            // Smooth fallback before vector raster finishes
+            const bx = gx >> 1;
+            landVal = baseGrid[bRow + bx] !== WATER_ID ? 255 : 0;
           }
+
+          const isLand = landVal >= 128;
+          const gChannel = isLand
+            ? Math.round(sampleHalf(halfShade, gx, gy) * 255)
+            : Math.round(sampleHalf(halfOceanNoise, gx, gy) * 255);
+          const bChannel = Math.round(sampleBaseBilinear(shelfGrid, gx, gy) * 255);
+
+          let aChannel = 0;
+          if (isLand) {
+            const elev = sampleHalf(halfLandElev, gx, gy);
+            if (elev > 0.64) {
+              aChannel = Math.min(255, Math.round((elev - 0.64) * 700));
+            }
+          }
+
+          geoBuf32[gIdx] = packABGR(landVal, gChannel, bChannel, aChannel);
         }
       }
 
-      // Compute high-contrast directional hillshade LUT (NW upper-left key light)
-      for (let y = 0; y < GRID_H; y++) {
-        const row = y * GRID_W;
-        const upRow = Math.max(0, y - 1) * GRID_W;
-        const dnRow = Math.min(GRID_H - 1, y + 1) * GRID_W;
-        for (let x = 0; x < GRID_W; x++) {
-          const idx = row + x;
-          if (baseGrid[idx] === WATER_ID) {
-            landShadeLUT[idx] = 1.0;
-            continue;
-          }
-          const hL = fullHeight[row + wrapX(x - 1)];
-          const hR = fullHeight[row + wrapX(x + 1)];
-          const hU = fullHeight[upRow + x];
-          const hD = fullHeight[dnRow + x];
-          const dx = (hR - hL) * 8.4;
-          const dy = (hD - hU) * 8.4;
-          const invLen = 1.0 / Math.sqrt(dx * dx + dy * dy + 1.0);
-          const nx = -dx * invLen;
-          const ny = -dy * invLen;
-          const nz = invLen;
-          const diffuse = nx * -0.66 + ny * -0.60 + nz * 0.45;
-          const elevLift = (fullHeight[idx] - 0.36) * 0.40;
-          const shade = 0.64 + Math.max(0, diffuse) * 0.84 + elevLift;
-          landShadeLUT[idx] = Math.max(0.56, Math.min(1.48, shade));
-        }
+      geoCtx.putImageData(geoImg, 0, 0);
+
+      if (geoTexture) geoTexture.dispose();
+      geoTexture = new THREE.CanvasTexture(geoCanvas);
+      geoTexture.minFilter = THREE.LinearFilter;
+      geoTexture.magFilter = THREE.LinearFilter;
+      geoTexture.generateMipmaps = false;
+      geoTexture.wrapS = THREE.RepeatWrapping;
+      geoTexture.wrapT = THREE.ClampToEdgeWrapping;
+      geoTexture.needsUpdate = true;
+
+      if (hdUniforms) {
+        hdUniforms.uGeoTex.value = geoTexture;
+        hdUniforms.uHasVectorMask.value = hiResLandMask ? 1.0 : 0.0;
       }
 
-      bumpCtx.putImageData(bumpImg, 0, 0);
-      specCtx.putImageData(specImg, 0, 0);
-
-      if (bumpTexture) bumpTexture.dispose();
-      if (specularTexture) specularTexture.dispose();
-
-      bumpTexture = new THREE.CanvasTexture(bumpCanvas);
-      bumpTexture.minFilter = THREE.LinearFilter;
-      bumpTexture.magFilter = THREE.LinearFilter;
-      bumpTexture.generateMipmaps = false;
-      bumpTexture.wrapS = THREE.RepeatWrapping;
-      bumpTexture.needsUpdate = true;
-
-      specularTexture = new THREE.CanvasTexture(specCanvas);
-      specularTexture.minFilter = THREE.LinearFilter;
-      specularTexture.magFilter = THREE.LinearFilter;
-      specularTexture.generateMipmaps = false;
-      specularTexture.wrapS = THREE.RepeatWrapping;
-      specularTexture.needsUpdate = true;
-
-      if (globePhongMat) {
-        globePhongMat.bumpMap = VISUAL_OPTS.reliefEnabled ? bumpTexture : null;
-        globePhongMat.bumpScale = VISUAL_OPTS.reliefEnabled ? VISUAL_OPTS.bumpScale : 0;
-        globePhongMat.specularMap = specularTexture;
-        globePhongMat.needsUpdate = true;
-      }
-
-      if (VISUAL_OPTS.hdEnabled) {
-        state.oceanBuffer32.set(hdOceanBuffer32);
-      }
-
-      terrainBaked = true;
+      geoBaked = true;
     } catch (err) {
-      console.error('[Frontlines Visuals] Terrain bake error:', err);
-      terrainBaked = true;
+      console.error('[Frontlines Visuals] Geo texture bake error:', err);
+      geoBaked = true;
+    }
+  }
+
+  // Draws crisp 2× (2880×1440) anti-aliased Natural Earth 50m vector land mask (served from browser cache)
+  async function bakeVectorCoastlinesAsync() {
+    if (vectorBakeStarted || typeof d3 === 'undefined' || typeof topojson === 'undefined') return;
+    vectorBakeStarted = true;
+    try {
+      const urls = [
+        'https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json',
+        'https://unpkg.com/world-atlas@2/countries-50m.json'
+      ];
+      let world = null;
+      for (let i = 0; i < urls.length; i++) {
+        try {
+          const res = await fetch(urls[i]);
+          if (res.ok) {
+            world = await res.json();
+            break;
+          }
+        } catch (e) { /* try fallback */ }
+      }
+      if (!world) return;
+
+      const countriesGeo = topojson.feature(world, world.objects.countries);
+      const maskCanvas = document.createElement('canvas');
+      maskCanvas.width = GEO_W;
+      maskCanvas.height = GEO_H;
+      const mCtx = maskCanvas.getContext('2d');
+      mCtx.fillStyle = '#000000';
+      mCtx.fillRect(0, 0, GEO_W, GEO_H);
+
+      const hiProj = d3.geoEquirectangular()
+        .scale(GEO_W / (2 * Math.PI))
+        .translate([GEO_W / 2, GEO_H / 2]);
+      const pathGen = d3.geoPath(hiProj, mCtx);
+
+      // Render razor-sharp anti-aliased Natural Earth 50m polygons
+      mCtx.fillStyle = '#ffffff';
+      mCtx.beginPath();
+      pathGen(countriesGeo);
+      mCtx.fill();
+
+      // Also stamp smooth anti-aliased circles for microstates (Andorra, Vatican, Singapore, islands)
+      // so every playable microstate has a clean vector silhouette matching baseOwnerGrid
+      if (typeof COUNTRY_DEFS !== 'undefined' && typeof lonLatToGrid === 'function') {
+        for (let i = 0; i < COUNTRY_DEFS.length; i++) {
+          const def = COUNTRY_DEFS[i];
+          if (!def.microstateRadius) continue;
+          const pt = lonLatToGrid(def.coords[0], def.coords[1]);
+          const cx = (pt.x + 0.5) * 2;
+          const cy = (pt.y + 0.5) * 2;
+          const rad = def.microstateRadius * 2.05;
+          mCtx.beginPath();
+          mCtx.arc(cx, cy, rad, 0, Math.PI * 2);
+          mCtx.fill();
+        }
+      }
+
+      const maskData = mCtx.getImageData(0, 0, GEO_W, GEO_H).data;
+      vectorLandMask = new Uint8Array(GEO_W * GEO_H);
+      for (let i = 0, p = 0; i < vectorLandMask.length; i++, p += 4) {
+        vectorLandMask[i] = maskData[p];
+      }
+
+      bakeGeoTexture(vectorLandMask);
+      syncOwnerAndPaletteTextures(true);
+    } catch (err) {
+      console.warn('[Frontlines Visuals] Vector coastline enhancement skipped:', err);
     }
   }
 
   // ===========================================================================
-  // 4. PROCEDURAL SWIRLING CLOUD LAYER (CRISP & VISIBLE, AUTO-FADES ON ZOOM)
+  // 4. FAST GPU PALETTE & DILATED OWNER DATA SYNC (ZERO COASTAL BLEED)
+  // ===========================================================================
+  function syncPaletteTexture() {
+    const allianceOverlay = (state.displayMode === 'alliances' && typeof computeAllianceOverlayMap === 'function')
+      ? computeAllianceOverlayMap()
+      : null;
+    state.allianceOverlayCache = allianceOverlay;
+
+    for (let id = 0; id < state.empires.length && id < 253; id++) {
+      const emp = state.empires[id];
+      if (!emp) continue;
+
+      let er, eg, eb;
+      let isVassalOutline = false;
+      if (allianceOverlay && allianceOverlay[id]) {
+        const st = allianceOverlay[id];
+        er = st.rgb[0];
+        eg = st.rgb[1];
+        eb = st.rgb[2];
+        isVassalOutline = st.isVassal;
+      } else {
+        const colorOwner = (emp.overlordId >= 0 && state.empires[emp.overlordId]?.alive)
+          ? state.empires[emp.overlordId]
+          : emp;
+        er = colorOwner.rgb[0];
+        eg = colorOwner.rgb[1];
+        eb = colorOwner.rgb[2];
+      }
+
+      // Row 0 (v = 0.25): Rich, high-contrast Paradox land fill (deep enough that borders & text pop)
+      const p0 = id * 4;
+      paletteData[p0]     = Math.min(255, Math.round(er * 0.42 + 8));
+      paletteData[p0 + 1] = Math.min(255, Math.round(eg * 0.42 + 10));
+      paletteData[p0 + 2] = Math.min(255, Math.round(eb * 0.42 + 15));
+      paletteData[p0 + 3] = 255;
+
+      // Row 1 (v = 0.75): Crisp bright country border color (gold-yellow for vassals in Alliance mode)
+      const p1 = (256 + id) * 4;
+      paletteData[p1]     = isVassalOutline ? 253 : Math.min(255, Math.round(er * 1.16 + 44));
+      paletteData[p1 + 1] = isVassalOutline ? 224 : Math.min(255, Math.round(eg * 1.16 + 44));
+      paletteData[p1 + 2] = isVassalOutline ? 71  : Math.min(255, Math.round(eb * 1.16 + 44));
+      paletteData[p1 + 3] = 255;
+    }
+
+    // Index 254 = Antarctica glacial ice sheet
+    const ice0 = 254 * 4;
+    paletteData[ice0] = 28; paletteData[ice0 + 1] = 44; paletteData[ice0 + 2] = 66; paletteData[ice0 + 3] = 255;
+    const ice1 = (256 + 254) * 4;
+    paletteData[ice1] = 74; paletteData[ice1 + 1] = 108; paletteData[ice1 + 2] = 148; paletteData[ice1 + 3] = 255;
+
+    // Index 255 = Water fallback
+    const w0 = 255 * 4;
+    paletteData[w0] = 7; paletteData[w0 + 1] = 15; paletteData[w0 + 2] = 32; paletteData[w0 + 3] = 255;
+    const w1 = (256 + 255) * 4;
+    paletteData[w1] = 24; paletteData[w1 + 1] = 52; paletteData[w1 + 2] = 88; paletteData[w1 + 3] = 255;
+
+    paletteTexture.needsUpdate = true;
+  }
+
+  function syncOwnerAndPaletteTextures(forceFull) {
+    syncPaletteTexture();
+
+    const cur = {
+      tick: state.tickCount,
+      phase: state.phase,
+      hover: state.hoveredEmpId,
+      diplo: state.selectedDiploId,
+      displayMode: state.displayMode,
+      alliances: state.alliances ? state.alliances.size : 0,
+      offLen: state.offensives ? state.offensives.length : 0,
+      redSize: state.flashRedSet ? state.flashRedSet.size : 0,
+      blueSize: state.flashBlueSet ? state.flashBlueSet.size : 0
+    };
+
+    // Skip heavy 1440×720 owner texture upload when index.html only set mapDirty for flash pulse
+    if (
+      !forceFull &&
+      cur.tick === lastOwnerSyncState.tick &&
+      cur.phase === lastOwnerSyncState.phase &&
+      cur.hover === lastOwnerSyncState.hover &&
+      cur.diplo === lastOwnerSyncState.diplo &&
+      cur.alliances === lastOwnerSyncState.alliances &&
+      cur.offLen === lastOwnerSyncState.offLen &&
+      cur.redSize === lastOwnerSyncState.redSize &&
+      cur.blueSize === lastOwnerSyncState.blueSize
+    ) {
+      return;
+    }
+    lastOwnerSyncState = cur;
+
+    // Precompute per-empire flash code & flags for O(1) lookup inside pixel loop
+    const flashByEmp = new Uint8Array(256);
+    const flagByEmp = new Uint8Array(256);
+    if (state.flashRedSet) {
+      state.flashRedSet.forEach(id => { if (id >= 0 && id < 253) flashByEmp[id] = 255; });
+    }
+    if (state.flashBlueSet) {
+      state.flashBlueSet.forEach(id => { if (id >= 0 && id < 253 && flashByEmp[id] === 0) flashByEmp[id] = 128; });
+    }
+    if (state.hoveredEmpId >= 0 && state.hoveredEmpId < 253) {
+      flagByEmp[state.hoveredEmpId] |= 1;
+    }
+
+    const oGrid = state.ownerGrid;
+    const cGrid = state.controlGrid;
+
+    for (let i = 0; i < GRID_SIZE; i++) {
+      const own = oGrid[i];
+      if (own === WATER_ID) {
+        dilSrcOwner[i] = 255;
+        dilSrcFlash[i] = 0;
+        dilSrcFlags[i] = 0;
+        dilSrcCtrl[i] = 255;
+      } else if (own === ICE_ID) {
+        dilSrcOwner[i] = 254;
+        dilSrcFlash[i] = 0;
+        dilSrcFlags[i] = 0;
+        dilSrcCtrl[i] = 254;
+      } else {
+        dilSrcOwner[i] = own;
+        dilSrcFlash[i] = flashByEmp[own];
+        const ctrl = cGrid[i];
+        const occupied = (ctrl !== own && ctrl < ICE_ID);
+        dilSrcFlags[i] = flagByEmp[own] | (occupied ? 4 : 0);
+        dilSrcCtrl[i] = occupied ? ctrl : own;
+      }
+    }
+
+    // 2-pass nearest-neighbor dilation of land IDs into adjacent water pixels
+    // Guarantees the crisp 2× vector coastline mask NEVER picks up ocean pixels or staircase coast edges!
+    for (let pass = 0; pass < 2; pass++) {
+      const sO = pass === 0 ? dilSrcOwner : dilDstOwner;
+      const dO = pass === 0 ? dilDstOwner : dilSrcOwner;
+      const sF = pass === 0 ? dilSrcFlash : dilDstFlash;
+      const dF = pass === 0 ? dilDstFlash : dilSrcFlash;
+      const sG = pass === 0 ? dilSrcFlags : dilDstFlags;
+      const dG = pass === 0 ? dilDstFlags : dilSrcFlags;
+      const sC = pass === 0 ? dilSrcCtrl : dilDstCtrl;
+      const dC = pass === 0 ? dilDstCtrl : dilSrcCtrl;
+
+      for (let y = 0; y < GRID_H; y++) {
+        const row = y * GRID_W;
+        const upRow = y > 0 ? row - GRID_W : row;
+        const dnRow = y < GRID_H - 1 ? row + GRID_W : row;
+        for (let x = 0; x < GRID_W; x++) {
+          const idx = row + x;
+          const own = sO[idx];
+          if (own !== 255) {
+            dO[idx] = own;
+            dF[idx] = sF[idx];
+            dG[idx] = sG[idx];
+            dC[idx] = sC[idx];
+            continue;
+          }
+          const lx = x === 0 ? GRID_W - 1 : x - 1;
+          const rx = x === GRID_W - 1 ? 0 : x + 1;
+          let pick = -1;
+          if (sO[row + lx] !== 255) pick = row + lx;
+          else if (sO[row + rx] !== 255) pick = row + rx;
+          else if (sO[upRow + x] !== 255) pick = upRow + x;
+          else if (sO[dnRow + x] !== 255) pick = dnRow + x;
+          else if (sO[upRow + lx] !== 255) pick = upRow + lx;
+          else if (sO[upRow + rx] !== 255) pick = upRow + rx;
+          else if (sO[dnRow + lx] !== 255) pick = dnRow + lx;
+          else if (sO[dnRow + rx] !== 255) pick = dnRow + rx;
+
+          if (pick !== -1) {
+            dO[idx] = sO[pick];
+            dF[idx] = sF[pick];
+            dG[idx] = sG[pick];
+            dC[idx] = sC[pick];
+          } else {
+            dO[idx] = 255;
+            dF[idx] = 0;
+            dG[idx] = 0;
+            dC[idx] = 255;
+          }
+        }
+      }
+    }
+
+    // After 2 passes, results live in dilSrc*
+    for (let i = 0, p = 0; i < GRID_SIZE; i++, p += 4) {
+      ownerData[p]     = dilSrcOwner[i];
+      ownerData[p + 1] = dilSrcFlash[i];
+      ownerData[p + 2] = dilSrcFlags[i];
+      ownerData[p + 3] = dilSrcCtrl[i];
+    }
+
+    ownerTexture.needsUpdate = true;
+  }
+
+  // ===========================================================================
+  // 5. CUSTOM HD GLOBE SHADER MATERIAL
+  //    • Vector-sharp 2× coastlines + dark shoreline ink outline
+  //    • Real-time GPU sub-pixel anti-aliased country borders (dynamic conquests!)
+  //    • Crisp high-res diagonal occupation stripes
+  //    • Strictly WATER-ONLY side-angled specular reflection (zero glare on land)
+  //    • Unwashed, high-contrast borders rendered ON TOP of mountain relief
+  // ===========================================================================
+  function buildHDGlobeMaterial() {
+    ownerTexture = new THREE.DataTexture(ownerData, GRID_W, GRID_H, THREE.RGBAFormat, THREE.UnsignedByteType);
+    ownerTexture.minFilter = THREE.NearestFilter;
+    ownerTexture.magFilter = THREE.NearestFilter;
+    ownerTexture.wrapS = THREE.RepeatWrapping;
+    ownerTexture.wrapT = THREE.ClampToEdgeWrapping;
+    ownerTexture.flipY = false;
+    ownerTexture.generateMipmaps = false;
+
+    paletteTexture = new THREE.DataTexture(paletteData, 256, 2, THREE.RGBAFormat, THREE.UnsignedByteType);
+    paletteTexture.minFilter = THREE.NearestFilter;
+    paletteTexture.magFilter = THREE.NearestFilter;
+    paletteTexture.wrapS = THREE.ClampToEdgeWrapping;
+    paletteTexture.wrapT = THREE.ClampToEdgeWrapping;
+    paletteTexture.flipY = false;
+    paletteTexture.generateMipmaps = false;
+
+    // 1×1 dummy placeholder until initial geoTexture finishes baking
+    const dummyGeo = new THREE.DataTexture(new Uint8Array([0, 128, 0, 0]), 1, 1, THREE.RGBAFormat);
+    dummyGeo.needsUpdate = true;
+
+    hdUniforms = {
+      uGeoTex:        { value: dummyGeo },
+      uOwnerTex:      { value: ownerTexture },
+      uPaletteTex:    { value: paletteTexture },
+      uSunDir:        { value: new THREE.Vector3(0.75, 0.42, 0.50).normalize() },
+      uFlashPulse:    { value: 0.0 },
+      uReliefEnabled: { value: 1.0 },
+      uHasVectorMask: { value: 0.0 }
+    };
+
+    const vertexShader = `
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `;
+
+    const fragmentShader = `
+      uniform sampler2D uGeoTex;
+      uniform sampler2D uOwnerTex;
+      uniform sampler2D uPaletteTex;
+      uniform vec3 uSunDir;
+      uniform float uFlashPulse;
+      uniform float uReliefEnabled;
+      uniform float uHasVectorMask;
+
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+
+      const vec2 GRID_SIZE_F = vec2(1440.0, 720.0);
+
+      bool sameId(float a, float b) {
+        return abs(a - b) < 0.0019;
+      }
+
+      vec3 getFillColor(float idNorm) {
+        float idx = floor(idNorm * 255.0 + 0.5);
+        return texture2D(uPaletteTex, vec2((idx + 0.5) / 256.0, 0.25)).rgb;
+      }
+
+      vec3 getBorderColor(float idNorm) {
+        float idx = floor(idNorm * 255.0 + 0.5);
+        return texture2D(uPaletteTex, vec2((idx + 0.5) / 256.0, 0.75)).rgb;
+      }
+
+      void main() {
+        vec3 N = normalize(vWorldNormal);
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        vec3 L = normalize(uSunDir);
+
+        vec4 geo = texture2D(uGeoTex, vUv);
+        float landMaskRaw = geo.r;   // 2× anti-aliased Natural Earth 50m land mask
+        float reliefOrSea = geo.g;   // Hillshade on land, seafloor relief on water
+        float bathyShelf  = geo.b;   // Smooth coastal bathymetry
+        float alpinePeak  = geo.a;   // High-altitude snow crest
+
+        // Flip Y for DataTexture lookup (row 0 = North Pole -> vUv.y = 1.0)
+        vec2 oUv = vec2(vUv.x, 1.0 - vUv.y);
+        vec2 coord = oUv * GRID_SIZE_F - 0.5;
+        vec2 base = floor(coord);
+        vec2 f = fract(coord);
+
+        vec4 s00 = texture2D(uOwnerTex, (base + vec2(0.5, 0.5)) / GRID_SIZE_F);
+        vec4 s10 = texture2D(uOwnerTex, (base + vec2(1.5, 0.5)) / GRID_SIZE_F);
+        vec4 s01 = texture2D(uOwnerTex, (base + vec2(0.5, 1.5)) / GRID_SIZE_F);
+        vec4 s11 = texture2D(uOwnerTex, (base + vec2(1.5, 1.5)) / GRID_SIZE_F);
+
+        float w00 = (1.0 - f.x) * (1.0 - f.y);
+        float w10 = f.x * (1.0 - f.y);
+        float w01 = (1.0 - f.x) * f.y;
+        float w11 = f.x * f.y;
+
+        // ---------------------------------------------------------------------
+        // A. SUB-PIXEL SMOOTH TERRITORY & INTERNAL BORDER RECONSTRUCTION
+        //    Eliminates 90-degree staircase pixels & LinearFilter blur at any zoom!
+        // ---------------------------------------------------------------------
+        float id0 = s00.r;
+        float id1 = s10.r;
+        float id2 = s01.r;
+        float id3 = s11.r;
+
+        float wt0 = w00 + (sameId(id1, id0) ? w10 : 0.0) + (sameId(id2, id0) ? w01 : 0.0) + (sameId(id3, id0) ? w11 : 0.0);
+        float wt1 = (sameId(id0, id1) ? w00 : 0.0) + w10 + (sameId(id2, id1) ? w01 : 0.0) + (sameId(id3, id1) ? w11 : 0.0);
+        float wt2 = (sameId(id0, id2) ? w00 : 0.0) + (sameId(id1, id2) ? w10 : 0.0) + w01 + (sameId(id3, id2) ? w11 : 0.0);
+        float wt3 = (sameId(id0, id3) ? w00 : 0.0) + (sameId(id1, id3) ? w10 : 0.0) + (sameId(id2, id3) ? w01 : 0.0) + w11;
+
+        vec4 bestSample = s00;
+        float bestWt = wt0;
+        if (wt1 > bestWt) { bestWt = wt1; bestSample = s10; }
+        if (wt2 > bestWt) { bestWt = wt2; bestSample = s01; }
+        if (wt3 > bestWt) { bestWt = wt3; bestSample = s11; }
+
+        float secondWt = 0.0;
+        if (!sameId(id0, bestSample.r)) secondWt = max(secondWt, wt0);
+        if (!sameId(id1, bestSample.r)) secondWt = max(secondWt, wt1);
+        if (!sameId(id2, bestSample.r)) secondWt = max(secondWt, wt2);
+        if (!sameId(id3, bestSample.r)) secondWt = max(secondWt, wt3);
+
+        // Distance from nearest country-to-country border in smooth coverage space
+        float borderMargin = bestWt - secondWt;
+        float fwBorder = clamp(fwidth(borderMargin), 0.045, 0.42);
+        float internalBorder = 1.0 - smoothstep(0.55, 1.55, borderMargin / fwBorder);
+
+        // ---------------------------------------------------------------------
+        // B. CRISP 2× VECTOR LAND / OCEAN MASK & SHORELINE BORDER
+        // ---------------------------------------------------------------------
+        float fwLand = clamp(fwidth(landMaskRaw), 0.03, 0.35);
+        float landMask = smoothstep(0.5 - fwLand * 0.65, 0.5 + fwLand * 0.65, landMaskRaw);
+        float waterMask = 1.0 - landMask;
+
+        // Crisp country-colored coastline right inside the shore + dark ink outer edge on water side
+        float coastInner = landMask * (1.0 - smoothstep(0.5, 0.5 + max(fwLand * 1.65, 0.16), landMaskRaw));
+        float coastOuterInk = waterMask * smoothstep(0.5 - max(fwLand * 1.85, 0.22), 0.5, landMaskRaw);
+
+        // ---------------------------------------------------------------------
+        // C. DEEP BATHYMETRIC OCEAN + WATER-ONLY RELOCATED SUN SHEEN
+        // ---------------------------------------------------------------------
+        vec3 deepNavy   = vec3(0.022, 0.046, 0.108);
+        vec3 midOcean   = vec3(0.032, 0.088, 0.175);
+        vec3 shallowSea = vec3(0.062, 0.205, 0.315);
+
+        vec3 oceanCol = mix(deepNavy, midOcean, reliefOrSea * 0.62);
+        oceanCol = mix(oceanCol, shallowSea, bathyShelf * 0.78);
+
+        // Ultra-crisp analytical lat/lon tactical graticule (never blurs on zoom)
+        vec2 gridCoord = vUv * vec2(24.0, 12.0);
+        vec2 gridDist = abs(fract(gridCoord - 0.5) - 0.5);
+        vec2 gridFw = max(fwidth(gridCoord), vec2(0.002));
+        vec2 gridLine = 1.0 - smoothstep(0.5, 1.35, gridDist / gridFw);
+        float eqDist = abs(vUv.y - 0.5);
+        float eqLine = 1.0 - smoothstep(0.5, 1.6, eqDist / max(fwidth(vUv.y), 0.0005));
+        float grat = max(gridLine.x, gridLine.y) * 0.16 + eqLine * 0.24;
+        oceanCol += vec3(0.11, 0.26, 0.44) * grat;
+
+        // Gentle orbital day/side shading on ocean
+        float oceanDiffuse = 0.80 + 0.24 * smoothstep(-0.35, 0.85, dot(N, L));
+        oceanCol *= oceanDiffuse;
+
+        // WATER-ONLY specular reflection: strictly 0.0 on land, toned down & angled to the side
+        vec3 H = normalize(L + V);
+        float NdotH = max(dot(N, H), 0.0);
+        float waterHorizon = smoothstep(-0.08, 0.42, dot(N, L));
+        float specTight = pow(NdotH, 72.0) * 0.24;
+        float specBroad = pow(NdotH, 18.0) * 0.07;
+        vec3 waterSpec = vec3(0.42, 0.78, 0.98) * (specTight + specBroad) * waterHorizon * waterMask;
+        oceanCol += waterSpec;
+
+        // Subtle dark shoreline ink right outside the coast for HOI4-style crisp island separation
+        oceanCol = mix(oceanCol, vec3(0.008, 0.016, 0.036), coastOuterInk * 0.78);
+
+        // ---------------------------------------------------------------------
+        // D. RICH PARADOX LAND FILL + SMOOTH MOUNTAIN RELIEF (ZERO GLARE ON LAND)
+        // ---------------------------------------------------------------------
+        vec3 fillCol = getFillColor(bestSample.r);
+        vec3 bordCol = getBorderColor(bestSample.r);
+
+        float flags = floor(bestSample.b * 255.0 + 0.5);
+        float isHovered = mod(flags, 2.0);
+        float isOccupied = step(4.0, flags);
+
+        // Hover highlight
+        if (isHovered > 0.5) {
+          fillCol = fillCol * 1.34 + vec3(0.03, 0.04, 0.06);
+          bordCol = min(vec3(1.0), bordCol * 1.24 + vec3(0.08));
+        }
+
+        // High-resolution anti-aliased diagonal occupation stripes
+        if (isOccupied > 0.5) {
+          vec3 attFill = getFillColor(bestSample.a);
+          vec3 attStripe = min(vec3(1.0), attFill * 1.65 + vec3(0.05));
+          vec3 darkBase = fillCol * 0.62;
+          float stripeCoord = vUv.x * 420.0 + vUv.y * 210.0;
+          float stripeDist = abs(fract(stripeCoord) - 0.5);
+          float sFw = max(fwidth(stripeCoord), 0.04);
+          float stripeMask = smoothstep(0.25 - sFw * 0.5, 0.25 + sFw * 0.5, stripeDist);
+          fillCol = mix(attStripe, darkBase, stripeMask);
+        }
+
+        // Smooth mountain relief & subtle alpine snow ridges (strictly matte — no sun glare!)
+        if (uReliefEnabled > 0.5) {
+          float hill = mix(0.76, 1.26, reliefOrSea);
+          fillCol *= hill;
+          fillCol = mix(fillCol, vec3(0.82, 0.89, 0.98), alpinePeak * 0.16);
+        }
+
+        // Gentle, balanced 3D curvature shading on land (never washes out center)
+        float landCurve = 0.84 + 0.20 * smoothstep(-0.4, 0.9, dot(N, L));
+        vec3 landCol = fillCol * landCurve;
+
+        // ---------------------------------------------------------------------
+        // E. COHESIVE PULSING WAR-ALLIANCE BORDERS (RED ENEMIES / BLUE ALLIES)
+        // ---------------------------------------------------------------------
+        float f0 = s00.g;
+        float f1 = s10.g;
+        float f2 = s01.g;
+        float f3 = s11.g;
+        float myFlash = bestSample.g;
+        bool inRed = myFlash > 0.75;
+        bool inBlue = (!inRed && myFlash > 0.25);
+
+        float outerFlashBorder = 0.0;
+        float flashHalo = 0.0;
+        vec3 flashColor = vec3(0.0);
+
+        if (inRed || inBlue) {
+          float sameFlashCov =
+            (sameId(f0, myFlash) ? w00 : 0.0) +
+            (sameId(f1, myFlash) ? w10 : 0.0) +
+            (sameId(f2, myFlash) ? w01 : 0.0) +
+            (sameId(f3, myFlash) ? w11 : 0.0);
+          float fEdge = max(0.0, sameFlashCov - 0.5) * 2.0;
+          float fwF = clamp(fwidth(fEdge), 0.045, 0.40);
+          float landOuterF = 1.0 - smoothstep(0.65, 1.9, fEdge / fwF);
+          outerFlashBorder = max(landOuterF, coastInner);
+          flashHalo = max(1.0 - smoothstep(1.2, 4.2, fEdge / fwF), landMask * (1.0 - smoothstep(0.5, 0.82, landMaskRaw)));
+
+          if (inRed) {
+            flashColor = mix(vec3(0.86, 0.12, 0.22), vec3(1.0, 0.36, 0.45), uFlashPulse);
+            landCol = mix(landCol, vec3(0.95, 0.18, 0.28), 0.08 + 0.10 * uFlashPulse);
+          } else {
+            flashColor = mix(vec3(0.12, 0.58, 0.96), vec3(0.45, 0.88, 1.0), uFlashPulse);
+            landCol = mix(landCol, vec3(0.18, 0.68, 1.0), 0.08 + 0.10 * uFlashPulse);
+          }
+          bordCol = mix(bordCol, flashColor, 0.35 + 0.25 * uFlashPulse);
+        }
+
+        // Apply crisp borders ON TOP of relief so borders are NEVER washed out
+        float borderMix = max(internalBorder * 0.92, coastInner * 0.96);
+        landCol = mix(landCol, bordCol, borderMix);
+
+        if (inRed || inBlue) {
+          landCol = mix(landCol, flashColor, flashHalo * (0.24 + 0.22 * uFlashPulse));
+          landCol = mix(landCol, flashColor, outerFlashBorder * (0.82 + 0.18 * uFlashPulse));
+        }
+
+        // Composite razor-sharp 2× land over bathymetric ocean
+        vec3 finalCol = mix(oceanCol, landCol, landMask);
+        gl_FragColor = vec4(finalCol, 1.0);
+      }
+    `;
+
+    globeHDMat = new THREE.ShaderMaterial({
+      uniforms: hdUniforms,
+      vertexShader,
+      fragmentShader,
+      extensions: { derivatives: true }
+    });
+  }
+
+  // ===========================================================================
+  // 6. DRIFTING CLOUD LAYER (100% HIDDEN UNTIL ZOOMED ≥80% OUT)
   // ===========================================================================
   function buildCloudLayer() {
     const cw = 512;
@@ -564,27 +1040,25 @@
       const sy = Math.sin(latRad);
       const absLat = Math.abs(latRad);
 
-      // Realistic global cloud bands: equatorial ITCZ + mid-latitude storm tracks
       const beltBias =
-        0.10 * Math.exp(-Math.pow(absLat / 0.24, 2)) +
-        0.14 * Math.exp(-Math.pow((absLat - 0.85) / 0.34, 2)) -
-        0.08 * Math.exp(-Math.pow((absLat - 0.42) / 0.18, 2));
+        0.09 * Math.exp(-Math.pow(absLat / 0.24, 2)) +
+        0.12 * Math.exp(-Math.pow((absLat - 0.85) / 0.34, 2)) -
+        0.09 * Math.exp(-Math.pow((absLat - 0.42) / 0.18, 2));
 
       for (let x = 0; x < cw; x++) {
         const lonRad = ((x + 0.5) / cw) * Math.PI * 2 - Math.PI;
         const sx = Math.cos(lonRad) * cosLat;
         const sz = Math.sin(lonRad) * cosLat;
 
-        // Domain-warped cyclonic swirls
         const wx = (fbm3D(sx * 2.5 + 1.3, sy * 2.5, sz * 2.5 - 2.1, 3) - 0.5) * 1.15;
         const wz = (fbm3D(sx * 2.5 - 3.4, sy * 2.5 + 2.2, sz * 2.5 + 1.1, 3) - 0.5) * 1.15;
         const n = fbm3D((sx + wx) * 4.2, (sy + wx * 0.35) * 5.0, (sz + wz) * 4.2, 4);
 
-        const density = n + beltBias - 0.52;
-        const alpha = density <= 0 ? 0 : Math.min(255, Math.round(Math.pow(Math.min(1, density / 0.36), 1.25) * 255));
+        const density = n + beltBias - 0.55;
+        const alpha = density <= 0 ? 0 : Math.min(255, Math.round(Math.pow(Math.min(1, density / 0.36), 1.35) * 255));
         const p = (y * cw + x) * 4;
-        cData[p] = 242;
-        cData[p + 1] = 248;
+        cData[p] = 235;
+        cData[p + 1] = 244;
         cData[p + 2] = 255;
         cData[p + 3] = alpha;
       }
@@ -597,22 +1071,22 @@
     cloudTex.generateMipmaps = false;
     cloudTex.wrapS = THREE.RepeatWrapping;
 
-    const cloudGeo = new THREE.SphereGeometry(GLOBE_RADIUS * 1.016, 64, 48);
-    cloudMat = new THREE.MeshLambertMaterial({
+    const cloudGeo = new THREE.SphereGeometry(GLOBE_RADIUS * 1.015, 64, 48);
+    cloudMat = new THREE.MeshBasicMaterial({
       map: cloudTex,
-      color: 0xffffff,
-      emissive: new THREE.Color(0x334b6e),
+      color: 0xdbeafe,
       transparent: true,
-      opacity: VISUAL_OPTS.cloudMaxOpacity,
+      opacity: 0.0,
       depthWrite: false
     });
     cloudMesh = new THREE.Mesh(cloudGeo, cloudMat);
+    cloudMesh.visible = false;
     cloudMesh.renderOrder = 2;
     scene.add(cloudMesh);
   }
 
   // ===========================================================================
-  // 5. LUMINOUS ORBITAL FRESNEL ATMOSPHERE & MULTI-SPECTRAL STARFIELD
+  // 7. EDGE-ONLY ORBITAL ATMOSPHERE RIM & MULTI-SPECTRAL STARFIELD
   // ===========================================================================
   function buildEnhancedAtmosphereAndStars() {
     for (let i = 0; i < scene.children.length; i++) {
@@ -620,17 +1094,15 @@
       if (obj.isPoints) {
         classicStarsObj = obj;
         obj.visible = false;
-      } else if (obj.isAmbientLight) {
-        classicAmbientObj = obj;
-        obj.intensity = 0.0;
       }
     }
 
-    // Inner FrontSide Rayleigh atmospheric rim glow (fixed single-alpha additive blend)
+    // Tight outer-edge Fresnel rim ONLY (zero haze over continents or borders!)
     innerAtmosUniforms = {
-      uSunDir: { value: new THREE.Vector3(-0.45, 0.45, 0.77).normalize() }
+      uSunDir:   { value: new THREE.Vector3(0.75, 0.42, 0.50).normalize() },
+      uStrength: { value: 1.0 }
     };
-    const innerGeo = new THREE.SphereGeometry(GLOBE_RADIUS * 1.004, 72, 48);
+    const innerGeo = new THREE.SphereGeometry(GLOBE_RADIUS * 1.003, 72, 48);
     const innerMat = new THREE.ShaderMaterial({
       uniforms: innerAtmosUniforms,
       vertexShader: `
@@ -645,17 +1117,19 @@
       `,
       fragmentShader: `
         uniform vec3 uSunDir;
+        uniform float uStrength;
         varying vec3 vWorldNormal;
         varying vec3 vWorldPos;
         void main() {
           vec3 N = normalize(vWorldNormal);
           vec3 V = normalize(cameraPosition - vWorldPos);
-          float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.7);
-          float sunFactor = smoothstep(-0.30, 0.85, dot(N, normalize(uSunDir)));
-          vec3 dayRim = vec3(0.38, 0.84, 1.00);
-          vec3 duskRim = vec3(0.10, 0.36, 0.82);
+          // High power (5.4) restricts glow strictly to the curved outer horizon rim
+          float fresnel = pow(1.0 - max(dot(N, V), 0.0), 5.4);
+          float sunFactor = smoothstep(-0.25, 0.85, dot(N, normalize(uSunDir)));
+          vec3 dayRim = vec3(0.32, 0.80, 1.00);
+          vec3 duskRim = vec3(0.08, 0.30, 0.72);
           vec3 col = mix(duskRim, dayRim, sunFactor);
-          float alpha = min(0.95, fresnel * (0.42 + 0.58 * sunFactor));
+          float alpha = min(0.62, fresnel * (0.34 + 0.48 * sunFactor) * uStrength);
           gl_FragColor = vec4(col, alpha);
         }
       `,
@@ -673,11 +1147,11 @@
     const positions = new Float32Array(starCount * 3);
     const colors = new Float32Array(starCount * 3);
     const palette = [
-      [0.70, 0.85, 1.00], // Blue-white B/A stars
-      [0.98, 0.99, 1.00], // Crisp white F stars
-      [1.00, 0.94, 0.80], // Warm solar G stars
-      [1.00, 0.82, 0.60], // Golden-amber K stars
-      [0.58, 0.78, 1.00]  // Cool sapphire stars
+      [0.70, 0.85, 1.00],
+      [0.98, 0.99, 1.00],
+      [1.00, 0.94, 0.80],
+      [1.00, 0.82, 0.60],
+      [0.58, 0.78, 1.00]
     ];
 
     let s = 918273645;
@@ -710,7 +1184,7 @@
       positions[i * 3 + 2] = rz;
 
       const c = palette[Math.floor(rand() * palette.length)];
-      const bright = 0.45 + Math.pow(rand(), 1.6) * 0.55;
+      const bright = 0.42 + Math.pow(rand(), 1.6) * 0.58;
       colors[i * 3] = c[0] * bright;
       colors[i * 3 + 1] = c[1] * bright;
       colors[i * 3 + 2] = c[2] * bright;
@@ -720,10 +1194,10 @@
     starGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     starGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     const starMat = new THREE.PointsMaterial({
-      size: 0.62,
+      size: 0.60,
       vertexColors: true,
       transparent: true,
-      opacity: 0.92,
+      opacity: 0.90,
       depthWrite: false
     });
     starFieldMesh = new THREE.Points(starGeo, starMat);
@@ -731,297 +1205,67 @@
   }
 
   // ===========================================================================
-  // 6. UPGRADE GLOBE MATERIAL, SMOOTH GEOMETRY & 3D LIGHTING RIG
+  // 8. MATERIAL UPGRADE & LIVE HD / CLASSIC SWITCHING
   // ===========================================================================
-  function upgradeGlobeMaterialAndLights() {
+  const origRebuildMapTexture = typeof window.rebuildMapTexture === 'function'
+    ? window.rebuildMapTexture
+    : null;
+
+  function upgradeGlobeGeometryAndMaterial() {
     const smoothGeo = new THREE.SphereGeometry(GLOBE_RADIUS, 96, 64);
     const oldGeo = globeMesh.geometry;
     globeMesh.geometry = smoothGeo;
     if (oldGeo && typeof oldGeo.dispose === 'function') oldGeo.dispose();
 
-    // Keep the original MeshBasicMaterial so Classic toggle is instantaneous
     globeClassicMat = globeMesh.material;
-
-    state.mapTexture.minFilter = THREE.LinearFilter;
-    state.mapTexture.magFilter = THREE.LinearFilter;
-    state.mapTexture.wrapS = THREE.RepeatWrapping;
-    state.mapTexture.wrapT = THREE.ClampToEdgeWrapping;
-    if (renderer.capabilities && renderer.capabilities.getMaxAnisotropy) {
-      state.mapTexture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy() || 1);
-    }
-    state.mapTexture.needsUpdate = true;
-
-    // 3D Phong material: rich matte nations + gleaming sunlit oceans + 3D mountain bump
-    globePhongMat = new THREE.MeshPhongMaterial({
-      map: state.mapTexture,
-      specular: new THREE.Color(0x7dd3fc),
-      shininess: 30,
-      bumpScale: VISUAL_OPTS.bumpScale
-    });
-    globeMesh.material = globePhongMat;
-
-    // Sculpted 3D orbital lighting rig (bright enough for readability, directional enough for relief & gleam)
-    hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x26395c, 0.62);
-    scene.add(hemiLight);
-
-    sunLight = new THREE.DirectionalLight(0xfff7ea, 0.84);
-    sunLight.position.set(-28, 26, 46);
-    scene.add(sunLight);
-
-    rimLight = new THREE.DirectionalLight(0x38bdf8, 0.36);
-    rimLight.position.set(42, -16, -24);
-    scene.add(rimLight);
+    buildHDGlobeMaterial();
+    globeMesh.material = globeHDMat;
   }
 
   function applyVisualModeState() {
     const hd = VISUAL_OPTS.hdEnabled;
 
-    if (terrainBaked) {
-      state.oceanBuffer32.set(hd ? hdOceanBuffer32 : classicOceanBuffer32);
+    if (hd) {
+      globeMesh.material = globeHDMat;
+      if (hdUniforms) {
+        hdUniforms.uReliefEnabled.value = VISUAL_OPTS.reliefEnabled ? 1.0 : 0.0;
+      }
+      if (state.phase !== 'loading') {
+        syncOwnerAndPaletteTextures(true);
+      }
+    } else {
+      state.oceanBuffer32.set(classicOceanBuffer32);
+      state.mapTexture.magFilter = THREE.NearestFilter;
+      state.mapTexture.needsUpdate = true;
+      globeMesh.material = globeClassicMat;
+      state.mapDirty = true;
     }
 
-    globeMesh.material = hd ? globePhongMat : globeClassicMat;
-    state.mapTexture.magFilter = hd ? THREE.LinearFilter : THREE.NearestFilter;
-    state.mapTexture.needsUpdate = true;
-
-    if (hemiLight) hemiLight.visible = hd;
-    if (sunLight) sunLight.visible = hd;
-    if (rimLight) rimLight.visible = hd;
-    if (classicAmbientObj) classicAmbientObj.intensity = hd ? 0.0 : 1.0;
-
     if (innerAtmosMesh) innerAtmosMesh.visible = hd && VISUAL_OPTS.atmosphereEnabled;
-    if (cloudMesh) cloudMesh.visible = hd && VISUAL_OPTS.cloudsEnabled;
+    if (cloudMesh && !hd) cloudMesh.visible = false;
     if (starFieldMesh) starFieldMesh.visible = hd && VISUAL_OPTS.starsEnabled;
     if (classicStarsObj) classicStarsObj.visible = !hd;
 
-    if (globePhongMat) {
-      globePhongMat.bumpMap = (hd && VISUAL_OPTS.reliefEnabled) ? bumpTexture : null;
-      globePhongMat.bumpScale = (hd && VISUAL_OPTS.reliefEnabled) ? VISUAL_OPTS.bumpScale : 0;
-      globePhongMat.needsUpdate = true;
-    }
-
     syncVisualToggleButtons();
-    state.mapDirty = true;
   }
 
-  // ===========================================================================
-  // 7. ENHANCED SHADED-RELIEF MAP TEXTURE BUILDER
-  // ===========================================================================
   function enhancedRebuildMapTexture() {
-    if (!terrainBaked && state.phase !== 'loading') {
-      bakeTerrainAndBathymetry();
+    if (!VISUAL_OPTS.hdEnabled) {
+      if (origRebuildMapTexture) origRebuildMapTexture();
+      return;
     }
 
-    const hd = VISUAL_OPTS.hdEnabled;
-    const useRelief = hd && VISUAL_OPTS.reliefEnabled && terrainBaked;
-    const buf = state.mapBuf32;
-    buf.set(state.oceanBuffer32);
-
-    // Shaded glacial Antarctica polar ice cap
-    for (let i = GRID_SIZE - GRID_W * 130; i < GRID_SIZE; i++) {
-      if (state.ownerGrid[i] === ICE_ID) {
-        if (useRelief) {
-          const s = landShadeLUT[i];
-          const peakLift = (landPeakLUT[i] * 0.14) | 0;
-          const r = Math.min(255, Math.round(30 * s + 10) + peakLift);
-          const g = Math.min(255, Math.round(46 * s + 14) + peakLift);
-          const b = Math.min(255, Math.round(70 * s + 20) + peakLift);
-          buf[i] = packABGR(r, g, b, 255);
-        } else {
-          buf[i] = packABGR(20, 32, 50, 255);
-        }
-      }
+    if (!geoBaked && state.phase !== 'loading') {
+      bakeGeoTexture(vectorLandMask);
+      bakeVectorCoastlinesAsync();
     }
 
-    const pulse = state.flashPulse;
-    const allianceOverlay = (state.displayMode === 'alliances') ? computeAllianceOverlayMap() : null;
-    state.allianceOverlayCache = allianceOverlay;
-
-    for (const emp of state.empires) {
-      if (!emp.alive) continue;
-      const owner = emp.id;
-      const isHover = (owner === state.hoveredEmpId);
-      const inRed = state.flashRedSet.has(owner);
-      const inBlue = !inRed && state.flashBlueSet.has(owner);
-      const flashSet = inRed ? state.flashRedSet : (inBlue ? state.flashBlueSet : null);
-
-      let er, eg, eb;
-      let isVassalOutline = false;
-      if (allianceOverlay && allianceOverlay[owner]) {
-        const st = allianceOverlay[owner];
-        er = st.rgb[0];
-        eg = st.rgb[1];
-        eb = st.rgb[2];
-        isVassalOutline = st.isVassal;
-      } else {
-        const colorOwner = (emp.overlordId >= 0 && state.empires[emp.overlordId]?.alive)
-          ? state.empires[emp.overlordId]
-          : emp;
-        er = colorOwner.rgb[0];
-        eg = colorOwner.rgb[1];
-        eb = colorOwner.rgb[2];
-      }
-
-      const borderBoost = isHover ? 1.40 : (hd ? 1.14 : 1.06);
-      const borderLift = hd ? 38 : 28;
-      const baseBr = isVassalOutline ? (isHover ? 255 : 253) : Math.min(255, Math.round(er * borderBoost + borderLift));
-      const baseBg = isVassalOutline ? (isHover ? 242 : 224) : Math.min(255, Math.round(eg * borderBoost + borderLift));
-      const baseBb = isVassalOutline ? (isHover ? 130 : 71) : Math.min(255, Math.round(eb * borderBoost + borderLift));
-      const borderCol = packABGR(baseBr, baseBg, baseBb, 255);
-
-      // Richer Paradox land fill in HD mode so directional hillshading & alpine crests really pop
-      const fillMult = hd ? (isHover ? 0.56 : 0.43) : (isHover ? 0.46 : 0.31);
-      let fr = Math.round(er * fillMult + (hd ? 10 : 6));
-      let fg = Math.round(eg * fillMult + (hd ? 12 : 8));
-      let fb = Math.round(eb * fillMult + (hd ? 18 : 13));
-
-      let outerFlashCol = borderCol;
-      let haloFlashCol = 0;
-      let innerBorderCol = borderCol;
-      if (inRed) {
-        const glowR = Math.round(212 + 43 * pulse);
-        const glowG = Math.round(28 + 64 * pulse);
-        const glowB = Math.round(52 + 64 * pulse);
-        outerFlashCol = packABGR(glowR, glowG, glowB, 255);
-
-        const innerMix = 0.24 + 0.26 * pulse;
-        innerBorderCol = packABGR(
-          Math.round(baseBr * (1 - innerMix) + 245 * innerMix),
-          Math.round(baseBg * (1 - innerMix) + 54 * innerMix),
-          Math.round(baseBb * (1 - innerMix) + 78 * innerMix),
-          255
-        );
-
-        fr = Math.min(255, Math.round(fr + 10 + 18 * pulse));
-        fg = Math.round(fg * (0.94 - 0.08 * pulse));
-        fb = Math.round(fb * (0.94 - 0.08 * pulse));
-
-        const haloMix = 0.34 + 0.44 * pulse;
-        haloFlashCol = packABGR(
-          Math.min(255, Math.round(fr * (1 - haloMix) + 255 * haloMix)),
-          Math.min(255, Math.round(fg * (1 - haloMix) + 52 * haloMix)),
-          Math.min(255, Math.round(fb * (1 - haloMix) + 80 * haloMix)),
-          255
-        );
-      } else if (inBlue) {
-        const glowR = Math.round(28 + 86 * pulse);
-        const glowG = Math.round(145 + 88 * pulse);
-        const glowB = Math.round(240 + 15 * pulse);
-        outerFlashCol = packABGR(glowR, glowG, glowB, 255);
-
-        const innerMix = 0.24 + 0.26 * pulse;
-        innerBorderCol = packABGR(
-          Math.round(baseBr * (1 - innerMix) + 56 * innerMix),
-          Math.round(baseBg * (1 - innerMix) + 195 * innerMix),
-          Math.round(baseBb * (1 - innerMix) + 255 * innerMix),
-          255
-        );
-
-        fr = Math.round(fr * (0.94 - 0.06 * pulse));
-        fg = Math.min(255, Math.round(fg + 7 + 14 * pulse));
-        fb = Math.min(255, Math.round(fb + 14 + 26 * pulse));
-
-        const haloMix = 0.34 + 0.44 * pulse;
-        haloFlashCol = packABGR(
-          Math.min(255, Math.round(fr * (1 - haloMix) + 52 * haloMix)),
-          Math.min(255, Math.round(fg * (1 - haloMix) + 204 * haloMix)),
-          Math.min(255, Math.round(fb * (1 - haloMix) + 255 * haloMix)),
-          255
-        );
-      }
-
-      const flatFillCol = packABGR(fr, fg, fb, 255);
-      const occDarkR = Math.round(er * 0.25);
-      const occDarkG = Math.round(eg * 0.25);
-      const occDarkB = Math.round(eb * 0.25);
-
-      const cells = emp.ownedCells;
-      for (let i = 0; i < cells.length; i++) {
-        const idx = cells[i];
-        const x = idx % GRID_W;
-        const y = (idx - x) / GRID_W;
-        const row = y * GRID_W;
-        const lx = wrapX(x - 1);
-        const rx = wrapX(x + 1);
-        const nL = state.ownerGrid[row + lx];
-        const nR = state.ownerGrid[row + rx];
-        const nU = y > 0 ? state.ownerGrid[idx - GRID_W] : WATER_ID;
-        const nD = y < GRID_H - 1 ? state.ownerGrid[idx + GRID_W] : WATER_ID;
-
-        const isBorder = (y === 0 || y === GRID_H - 1 || nL !== owner || nR !== owner || nU !== owner || nD !== owner);
-
-        if (flashSet) {
-          const isOuterCohesive = (!flashSet.has(nL) || !flashSet.has(nR) || !flashSet.has(nU) || !flashSet.has(nD));
-          if (isOuterCohesive) {
-            buf[idx] = outerFlashCol;
-            continue;
-          }
-          if (isBorder) {
-            buf[idx] = innerBorderCol;
-            continue;
-          }
-          const upRow = (y - 1) * GRID_W;
-          const dnRow = (y + 1) * GRID_W;
-          const nL2 = state.ownerGrid[row + wrapX(x - 2)];
-          const nR2 = state.ownerGrid[row + wrapX(x + 2)];
-          const nU2 = y > 1 ? state.ownerGrid[idx - GRID_W * 2] : WATER_ID;
-          const nD2 = y < GRID_H - 2 ? state.ownerGrid[idx + GRID_W * 2] : WATER_ID;
-          const nUL = y > 0 ? state.ownerGrid[upRow + lx] : WATER_ID;
-          const nUR = y > 0 ? state.ownerGrid[upRow + rx] : WATER_ID;
-          const nDL = y < GRID_H - 1 ? state.ownerGrid[dnRow + lx] : WATER_ID;
-          const nDR = y < GRID_H - 1 ? state.ownerGrid[dnRow + rx] : WATER_ID;
-          if (
-            !flashSet.has(nL2) || !flashSet.has(nR2) || !flashSet.has(nU2) || !flashSet.has(nD2) ||
-            !flashSet.has(nUL) || !flashSet.has(nUR) || !flashSet.has(nDL) || !flashSet.has(nDR)
-          ) {
-            buf[idx] = haloFlashCol;
-            continue;
-          }
-        } else if (isBorder) {
-          buf[idx] = borderCol;
-          continue;
-        }
-
-        const ctrl = state.controlGrid[idx];
-        if (ctrl !== owner && ctrl < ICE_ID) {
-          const s = useRelief ? (0.85 + (landShadeLUT[idx] - 1.0) * 0.45) : 1.0;
-          if (((x + y) % 6) < 3) {
-            const att = state.empires[ctrl];
-            const attRgb = (allianceOverlay && allianceOverlay[ctrl]) ? allianceOverlay[ctrl].rgb : att.rgb;
-            buf[idx] = packABGR(
-              Math.min(255, Math.round((attRgb[0] * 0.72 + 16) * s)),
-              Math.min(255, Math.round((attRgb[1] * 0.72 + 16) * s)),
-              Math.min(255, Math.round((attRgb[2] * 0.72 + 16) * s)),
-              255
-            );
-          } else {
-            buf[idx] = packABGR(
-              Math.min(255, Math.round(occDarkR * s)),
-              Math.min(255, Math.round(occDarkG * s)),
-              Math.min(255, Math.round(occDarkB * s)),
-              255
-            );
-          }
-        } else if (useRelief) {
-          const s = landShadeLUT[idx];
-          const peakLift = (landPeakLUT[idx] * 0.18) | 0; // Crisp alpine snow-ridge highlight
-          const r = Math.min(255, Math.round(fr * s) + peakLift);
-          const g = Math.min(255, Math.round(fg * s) + peakLift);
-          const b = Math.min(255, Math.round(fb * s) + peakLift + (peakLift > 0 ? 4 : 0));
-          buf[idx] = packABGR(r, g, b, 255);
-        } else {
-          buf[idx] = flatFillCol;
-        }
-      }
-    }
-
-    state.mapCtx.putImageData(state.mapImgData, 0, 0);
-    state.mapTexture.needsUpdate = true;
+    syncOwnerAndPaletteTextures(false);
     state.mapDirty = false;
   }
 
   // ===========================================================================
-  // 8. LIVE HD / CLASSIC TOGGLE INJECTED INTO EXISTING MENUS (ZERO HTML EDITS)
+  // 9. LIVE HD / CLASSIC TOGGLE BUTTONS (INJECTED AUTOMATICALLY)
   // ===========================================================================
   let desktopGfxBtn = null;
   let mobileGfxBtn = null;
@@ -1039,24 +1283,22 @@
   }
 
   function injectVisualToggleButtons() {
-    // Desktop bottom bar button
     const displayBtn = document.getElementById('btnDisplayMode');
     if (displayBtn && displayBtn.parentElement && !document.getElementById('btnGraphicsMode')) {
       desktopGfxBtn = document.createElement('button');
       desktopGfxBtn.id = 'btnGraphicsMode';
       desktopGfxBtn.className = 'btn-pill active';
-      desktopGfxBtn.title = 'Toggle HD 3D Relief, Bathymetry & Clouds vs Classic';
+      desktopGfxBtn.title = 'Toggle HD Vector Borders, Relief & Bathymetry vs Classic';
       desktopGfxBtn.addEventListener('click', () => {
         VISUAL_OPTS.hdEnabled = !VISUAL_OPTS.hdEnabled;
         applyVisualModeState();
         if (typeof showToast === 'function') {
-          showToast(VISUAL_OPTS.hdEnabled ? 'Graphics: HD 3D Globe Enabled' : 'Graphics: Classic Flat Mode');
+          showToast(VISUAL_OPTS.hdEnabled ? 'Graphics: HD Vector Globe Enabled' : 'Graphics: Classic Flat Mode');
         }
       });
       displayBtn.parentElement.insertBefore(desktopGfxBtn, displayBtn.nextSibling);
     }
 
-    // Mobile Game Controls sheet button
     const mDisplayBtn = document.getElementById('mBtnDisplayMode');
     if (mDisplayBtn && mDisplayBtn.parentElement && !document.getElementById('mBtnGraphicsMode')) {
       mobileGfxBtn = document.createElement('button');
@@ -1067,7 +1309,7 @@
         VISUAL_OPTS.hdEnabled = !VISUAL_OPTS.hdEnabled;
         applyVisualModeState();
         if (typeof showToast === 'function') {
-          showToast(VISUAL_OPTS.hdEnabled ? 'Graphics: HD 3D Globe Enabled' : 'Graphics: Classic Flat Mode');
+          showToast(VISUAL_OPTS.hdEnabled ? 'Graphics: HD Vector Globe Enabled' : 'Graphics: Classic Flat Mode');
         }
       });
       mDisplayBtn.parentElement.insertBefore(mobileGfxBtn, mDisplayBtn.nextSibling);
@@ -1077,7 +1319,7 @@
   }
 
   // ===========================================================================
-  // 9. PER-FRAME VISUAL ANIMATION HOOK (CLOUDS, CAMERA-LINKED SUN & ATMOSPHERE)
+  // 10. PER-FRAME VISUAL ANIMATION HOOK (80% ZOOM CLOUDS, SIDE SUN & 60 FPS PULSE)
   // ===========================================================================
   const _camDir = new THREE.Vector3();
   const _worldUp = new THREE.Vector3(0, 1, 0);
@@ -1094,16 +1336,21 @@
       const dt = Math.min(0.05, (now - lastRenderMs) * 0.001);
       lastRenderMs = now;
 
-      // Bake real-coastline bathymetry & mountain relief as soon as TopoJSON finishes
-      if (!terrainBaked && state.phase !== 'loading') {
-        bakeTerrainAndBathymetry();
-        state.mapDirty = true;
-        enhancedRebuildMapTexture();
-      }
-
       if (VISUAL_OPTS.hdEnabled) {
-        // Camera-anchored 3D orbital key light for sculpted relief + ocean shimmer
-        if (sunLight && cam) {
+        if (!geoBaked && state.phase !== 'loading') {
+          bakeGeoTexture(vectorLandMask);
+          bakeVectorCoastlinesAsync();
+          syncOwnerAndPaletteTextures(true);
+          state.mapDirty = false;
+        }
+
+        // Smooth 60 FPS GPU uniform for pulsing war alliance borders
+        if (hdUniforms) {
+          hdUniforms.uFlashPulse.value = state.flashPulse || 0.0;
+        }
+
+        // Relocate sun off to the oblique upper-right limb so center oceans stay clear & unwashed
+        if (cam && hdUniforms) {
           _camDir.copy(cam.position).normalize();
           _camRight.crossVectors(_worldUp, _camDir);
           if (_camRight.lengthSq() < 1e-4) _camRight.set(1, 0, 0);
@@ -1111,38 +1358,38 @@
           _camUp.crossVectors(_camDir, _camRight).normalize();
 
           _sunVec
-            .copy(_camDir).multiplyScalar(0.72)
-            .addScaledVector(_camRight, -0.52)
-            .addScaledVector(_camUp, 0.46)
+            .copy(_camDir).multiplyScalar(0.36)
+            .addScaledVector(_camRight, 0.78)
+            .addScaledVector(_camUp, 0.44)
             .normalize();
 
-          sunLight.position.copy(_sunVec).multiplyScalar(60);
-
-          if (rimLight) {
-            rimLight.position
-              .copy(_camDir).multiplyScalar(-0.32)
-              .addScaledVector(_camRight, 0.80)
-              .addScaledVector(_camUp, -0.34)
-              .normalize()
-              .multiplyScalar(55);
-          }
-
+          hdUniforms.uSunDir.value.copy(_sunVec);
           if (innerAtmosUniforms) {
             innerAtmosUniforms.uSunDir.value.copy(_sunVec);
+            // Fade horizon glow down cleanly when zoomed in close on individual countries
+            const rimZoom = Math.max(0.25, Math.min(1.0, (state.camDist - 12.5) / 10.0));
+            innerAtmosUniforms.uStrength.value = rimZoom;
           }
         }
 
-        // Drift clouds smoothly & fade out cleanly as you zoom in for tactical clarity
+        // Clouds ONLY appear when zoomed at least 80% of the way out
         if (cloudMesh && cloudMat) {
           if (!VISUAL_OPTS.cloudsEnabled || state.phase === 'loading') {
             cloudMesh.visible = false;
           } else {
-            cloudMesh.rotation.y += dt * 0.009;
-            const zoomT = Math.max(0, Math.min(1, (state.camDist - 13.8) / 5.5));
-            const smoothZoom = zoomT * zoomT * (3 - 2 * zoomT);
-            const opacity = smoothZoom * VISUAL_OPTS.cloudMaxOpacity;
-            cloudMat.opacity = opacity;
-            cloudMesh.visible = opacity > 0.006;
+            const minD = 11.35;
+            const maxD = typeof getMaxCamDist === 'function' ? getMaxCamDist() : 42.0;
+            const zoomOutFrac = (state.camDist - minD) / Math.max(1.0, maxD - minD);
+            if (zoomOutFrac < VISUAL_OPTS.cloudStartZoomFrac) {
+              cloudMesh.visible = false;
+            } else {
+              cloudMesh.rotation.y += dt * 0.008;
+              const cloudT = Math.max(0, Math.min(1, (zoomOutFrac - VISUAL_OPTS.cloudStartZoomFrac) / (1.0 - VISUAL_OPTS.cloudStartZoomFrac)));
+              const smoothCloud = cloudT * cloudT * (3 - 2 * cloudT);
+              const opacity = smoothCloud * VISUAL_OPTS.cloudMaxOpacity;
+              cloudMat.opacity = opacity;
+              cloudMesh.visible = opacity > 0.005;
+            }
           }
         }
 
@@ -1163,10 +1410,10 @@
   }
 
   // ===========================================================================
-  // 10. INITIALIZE & EXPOSE PUBLIC API
+  // 11. INITIALIZE & EXPOSE PUBLIC API
   // ===========================================================================
   try {
-    upgradeGlobeMaterialAndLights();
+    upgradeGlobeGeometryAndMaterial();
     buildEnhancedAtmosphereAndStars();
     buildCloudLayer();
     injectVisualToggleButtons();
@@ -1175,7 +1422,7 @@
     hookRenderLoop();
 
     window.FRONTLINES_VISUALS = {
-      version: 2,
+      version: 3,
       opts: VISUAL_OPTS,
       setHD(enabled) {
         VISUAL_OPTS.hdEnabled = !!enabled;
@@ -1197,9 +1444,9 @@
         applyVisualModeState();
       },
       rebake() {
-        terrainBaked = false;
-        bakeTerrainAndBathymetry();
-        state.mapDirty = true;
+        geoBaked = false;
+        bakeGeoTexture(vectorLandMask);
+        syncOwnerAndPaletteTextures(true);
       }
     };
   } catch (err) {
