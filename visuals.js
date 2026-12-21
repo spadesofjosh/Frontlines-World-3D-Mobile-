@@ -1,9 +1,10 @@
 // =============================================================================
-// FRONTLINES: WORLD 3D — HD GRAPHICS & VECTOR-SHARP GLOBE ENGINE (visuals.js v3)
+// FRONTLINES: WORLD 3D — HD GRAPHICS & VECTOR-SHARP GLOBE ENGINE (visuals.js v7)
 // Standalone visual upgrade module that hooks cleanly into index.html.
 // Features:
-//   • Crisp 2× (2880×1440) Natural Earth 50m vector coastlines & bathymetry
-//   • Real-time GPU sub-pixel anti-aliased internal borders (works on dynamic conquests!)
+//   • Crisp 2× (2880×1440) Natural Earth 50m vector coastlines, borders & microstates
+//   • Accurate tiny footprints for Vatican, San Marino, Liechtenstein, Maldives & islands
+//   • Rich two-tier ocean bathymetry (continental shelves, slopes & abyssal ridges)
 //   • Borders & coastlines rendered crisp ON TOP of relief (never washed out)
 //   • Strictly water-only, toned-down side-angled orbital sun gleam (0% glare on land)
 //   • Geo-accurate shaded mountain relief (35 real mountain belts) with zero bump-map moiré
@@ -51,10 +52,12 @@
   let hdUniforms = null;
 
   let geoTexture = null;
+  let vectorOwnerTexture = null;
   let ownerTexture = null;
   let paletteTexture = null;
   let ownerData = new Uint8Array(GRID_SIZE * 4);
-  let paletteData = new Uint8Array(256 * 2 * 4);
+  let paletteData = new Uint8Array(256 * 4 * 4);
+  let uniformOwner = new Int16Array(256);
 
   // Reusable scratch buffers for fast 2-pixel coastal color/owner dilation (zero GC)
   let dilSrcOwner = new Uint8Array(GRID_SIZE);
@@ -69,6 +72,7 @@
   let geoBaked = false;
   let vectorBakeStarted = false;
   let vectorLandMask = null; // Uint8Array(GEO_W * GEO_H) from Natural Earth 50m vector polygons
+  let hasVectorOwner = false;
 
   let cloudMesh = null;
   let cloudMat = null;
@@ -91,6 +95,35 @@
     blueSize: -1,
     flashRebuild: -1
   };
+
+  // ===========================================================================
+  // 0. HOOK MICROSTATE STAMPING BEFORE loadRealMap() RUNS
+  //    Prevents index.html from stamping giant 5×5 circles/diamonds over real
+  //    Natural Earth 50m islands & landlocked microstates.
+  // ===========================================================================
+  if (typeof window.stampMicrostateDisc === 'function') {
+    window.stampMicrostateDisc = function accurateMicrostateStamp(grid, defIdx, lon, lat) {
+      const pt = lonLatToGrid(lon, lat);
+      const cy = Math.max(1, Math.min(GRID_H - 2, pt.y));
+
+      // Fast local check first: if Natural Earth 50m already gave this nation real cells, keep them!
+      const minY = Math.max(0, cy - 24);
+      const maxY = Math.min(GRID_H - 1, cy + 24);
+      for (let y = minY; y <= maxY; y++) {
+        const row = y * GRID_W;
+        for (let dx = -24; dx <= 24; dx++) {
+          if (grid[row + wrapX(pt.x + dx)] === defIdx) return;
+        }
+      }
+      // Full-grid check for wide archipelagos (e.g. Kiribati, Maldives, Marshall Is.)
+      for (let i = 0; i < GRID_SIZE; i++) {
+        if (grid[i] === defIdx) return;
+      }
+
+      // Only if Natural Earth 50m had 0 pixels at 1440×720, stamp a single accurate 1×1 cell
+      grid[cy * GRID_W + pt.x] = defIdx;
+    };
+  }
 
   // ===========================================================================
   // 1. DETERMINISTIC 3D SPHERICAL NOISE (ZERO SEAMS AT DATELINE OR POLES)
@@ -294,7 +327,9 @@
 
           const seaFloor = fbm3D(sx * 5.2 - 4.2, sy * 5.2 + 1.9, sz * 5.2 - 2.6, 3);
           const seaRidge = ridged3D(sx * 3.6 + 1.4, sy * 3.6 - 2.2, sz * 3.6 + 0.9, 2);
-          halfOceanNoise[hRow + hx] = seaFloor * 0.65 + seaRidge * 0.35;
+          const rawSea = seaFloor * 0.58 + seaRidge * 0.42;
+          // Stretch ocean floor contrast so abyssal basins & mid-ocean ridges read clearly
+          halfOceanNoise[hRow + hx] = Math.max(0.0, Math.min(1.0, (rawSea - 0.28) * 1.95));
         }
       }
 
@@ -323,7 +358,7 @@
       }
 
       // 2. Coastal distance BFS on 1440×720 for smooth continental shelf bathymetry
-      const MAX_WATER_DIST = 34;
+      const MAX_WATER_DIST = 54;
       const waterDist = new Uint8Array(GRID_SIZE);
       waterDist.fill(255);
       const queue = new Int32Array(GRID_SIZE);
@@ -377,7 +412,7 @@
         } else {
           const wd = waterDist[i];
           const t = wd >= MAX_WATER_DIST ? 1.0 : (wd - 1) / (MAX_WATER_DIST - 1);
-          shelfGrid[i] = Math.pow(1.0 - t, 2.25);
+          shelfGrid[i] = Math.pow(1.0 - t, 1.75);
         }
       }
 
@@ -470,7 +505,71 @@
     }
   }
 
-  // Draws crisp 2× (2880×1440) anti-aliased Natural Earth 50m vector land mask (served from browser cache)
+  // Scanline polygon helpers for artifact-free 2× (2880×1440) country ID rasterization
+  function collectRingsProjected(feature, proj) {
+    const rings = [];
+    let currentRing = null;
+    const sink = {
+      polygonStart() {},
+      polygonEnd() {},
+      lineStart() { currentRing = []; },
+      lineEnd() {
+        if (currentRing && currentRing.length >= 3) rings.push(currentRing);
+        currentRing = null;
+      },
+      point(x, y) {
+        if (currentRing) currentRing.push([x, y]);
+      },
+      sphere() {}
+    };
+    d3.geoStream(feature, proj.stream(sink));
+    return rings;
+  }
+
+  function rasterizeRingsToByteGrid(rings, value, grid, w, h) {
+    if (!rings || rings.length === 0) return;
+    let minY = h;
+    let maxY = -1;
+    for (let r = 0; r < rings.length; r++) {
+      const ring = rings[r];
+      for (let k = 0; k < ring.length; k++) {
+        const py = ring[k][1];
+        if (py < minY) minY = py;
+        if (py > maxY) maxY = py;
+      }
+    }
+    const startY = Math.max(0, Math.floor(minY));
+    const endY = Math.min(h - 1, Math.ceil(maxY));
+
+    for (let y = startY; y <= endY; y++) {
+      const sy = y + 0.5;
+      const nodes = [];
+      for (let r = 0; r < rings.length; r++) {
+        const ring = rings[r];
+        const n = ring.length;
+        for (let i = 0, j = n - 1; i < n; j = i++) {
+          const x1 = ring[j][0], y1 = ring[j][1];
+          const x2 = ring[i][0], y2 = ring[i][1];
+          if ((y1 <= sy && y2 > sy) || (y2 <= sy && y1 > sy)) {
+            nodes.push(x1 + ((sy - y1) / (y2 - y1)) * (x2 - x1));
+          }
+        }
+      }
+      if (nodes.length < 2) continue;
+      nodes.sort((a, b) => a - b);
+      const row = y * w;
+      for (let k = 0; k + 1 < nodes.length; k += 2) {
+        const xStart = Math.max(0, Math.ceil(nodes[k] - 0.5));
+        const xEnd = Math.min(w - 1, Math.floor(nodes[k + 1] - 0.5));
+        for (let x = xStart; x <= xEnd; x++) {
+          grid[row + x] = value;
+        }
+      }
+    }
+  }
+
+  // Draws crisp 2× (2880×1440) Natural Earth 50m coastlines AND exact country border polygons
+  // without stamping giant fake circles over microstates or island nations
   async function bakeVectorCoastlinesAsync() {
     if (vectorBakeStarted || typeof d3 === 'undefined' || typeof topojson === 'undefined') return;
     vectorBakeStarted = true;
@@ -504,35 +603,184 @@
         .translate([GEO_W / 2, GEO_H / 2]);
       const pathGen = d3.geoPath(hiProj, mCtx);
 
-      // Render razor-sharp anti-aliased Natural Earth 50m polygons
+      // 1. Render pure anti-aliased Natural Earth 50m coastlines (zero fake giant circles!)
       mCtx.fillStyle = '#ffffff';
       mCtx.beginPath();
       pathGen(countriesGeo);
       mCtx.fill();
 
-      // Also stamp smooth anti-aliased circles for microstates & tiny island nations
-      // so every playable nation has a clean vector silhouette matching baseOwnerGrid
-      if (typeof COUNTRY_DEFS !== 'undefined' && typeof lonLatToGrid === 'function') {
-        const preCheck = mCtx.getImageData(0, 0, GEO_W, GEO_H).data;
-        for (let i = 0; i < COUNTRY_DEFS.length; i++) {
-          const def = COUNTRY_DEFS[i];
+      // 2. Scanline-rasterize exact 2× (2880×1440) country IDs (normal states first, microstates/enclaves on top)
+      const vecSize = GEO_W * GEO_H;
+      const vecOwner = new Uint8Array(vecSize);
+      vecOwner.fill(255);
+
+      if (typeof COUNTRY_DEFS !== 'undefined') {
+        const defByIso = new Map();
+        const defByName = new Map();
+        COUNTRY_DEFS.forEach((def, idx) => {
+          defByIso.set(def.iso, idx);
+          defByName.set(def.name.toLowerCase(), idx);
+          if (def.altNames) {
+            def.altNames.forEach(an => defByName.set(an.toLowerCase(), idx));
+          }
+        });
+
+        const microPass = [];
+        const enclaveNames = new Set(['Lesotho', 'Eswatini', 'Gambia', 'Brunei', 'Cyprus']);
+
+        for (let i = 0; i < countriesGeo.features.length; i++) {
+          const feat = countriesGeo.features[i];
+          const isoStr = feat.id != null ? String(feat.id).padStart(3, '0') : '';
+          const propName = (feat.properties && feat.properties.name) ? feat.properties.name.toLowerCase() : '';
+
+          if (isoStr === '010' || propName.includes('antarctica')) {
+            rasterizeRingsToByteGrid(collectRingsProjected(feat, hiProj), 254, vecOwner, GEO_W, GEO_H);
+            continue;
+          }
+
+          let defIdx = defByIso.has(isoStr) ? defByIso.get(isoStr) : undefined;
+          if (defIdx === undefined && defByName.has(propName)) {
+            defIdx = defByName.get(propName);
+          }
+          if (defIdx === undefined) continue;
+
+          const def = COUNTRY_DEFS[defIdx];
+          if (def.microstateRadius || enclaveNames.has(def.name)) {
+            microPass.push({ feat, defIdx });
+          } else {
+            rasterizeRingsToByteGrid(collectRingsProjected(feat, hiProj), defIdx, vecOwner, GEO_W, GEO_H);
+          }
+        }
+
+        // Paint microstates & enclaves cleanly on top so they're never overwritten by neighbors
+        for (let i = 0; i < microPass.length; i++) {
+          const item = microPass[i];
+          rasterizeRingsToByteGrid(collectRingsProjected(item.feat, hiProj), item.defIdx, vecOwner, GEO_W, GEO_H);
+        }
+
+        // Count real 2× pixels per country; ONLY stamp a tiny ~1.05px dot if Natural Earth 50m had 0 pixels
+        const vecCounts = new Int32Array(COUNTRY_DEFS.length);
+        for (let i = 0; i < vecSize; i++) {
+          const v = vecOwner[i];
+          if (v < COUNTRY_DEFS.length) vecCounts[v]++;
+        }
+
+        const preMask = mCtx.getImageData(0, 0, GEO_W, GEO_H).data;
+        for (let idx = 0; idx < COUNTRY_DEFS.length; idx++) {
+          if (vecCounts[idx] > 0) continue;
+          const def = COUNTRY_DEFS[idx];
           const pt = def._projCap || lonLatToGrid(def.coords[0], def.coords[1]);
-          const cx = (pt.x + 0.5) * 2;
-          const cy = (pt.y + 0.5) * 2;
-          const px = Math.max(0, Math.min(GEO_W - 1, Math.floor(cx)));
-          const py = Math.max(0, Math.min(GEO_H - 1, Math.floor(cy)));
-          const missingOnVector = preCheck[(py * GEO_W + px) * 4] < 128;
-          if (!def.microstateRadius && !missingOnVector) continue;
-          const rad = (def.microstateRadius || 2.1) * 2.05;
-          mCtx.beginPath();
-          mCtx.arc(cx, cy, rad, 0, Math.PI * 2);
-          mCtx.fill();
+          const cx = Math.max(1, Math.min(GEO_W - 2, pt.x * 2 + 1));
+          const cy = Math.max(1, Math.min(GEO_H - 2, pt.y * 2 + 1));
+
+          // Compact 5-pixel miniature dot (proportional to tiny real 50m islands, never a giant blob)
+          vecOwner[cy * GEO_W + cx] = idx;
+          vecOwner[cy * GEO_W + ((cx - 1 + GEO_W) % GEO_W)] = idx;
+          vecOwner[cy * GEO_W + ((cx + 1) % GEO_W)] = idx;
+          vecOwner[(cy - 1) * GEO_W + cx] = idx;
+          vecOwner[(cy + 1) * GEO_W + cx] = idx;
+
+          // Only add a tiny island speck to vectorLandMask if Natural Earth 50m has no land nearby
+          let hasNearbyLand = false;
+          for (let dy = -3; dy <= 3 && !hasNearbyLand; dy++) {
+            const py = Math.max(0, Math.min(GEO_H - 1, cy + dy));
+            const pRow = py * GEO_W;
+            for (let dx = -3; dx <= 3; dx++) {
+              const px = (cx + dx + GEO_W) % GEO_W;
+              if (preMask[(pRow + px) * 4] >= 128) {
+                hasNearbyLand = true;
+                break;
+              }
+            }
+          }
+          if (!hasNearbyLand) {
+            mCtx.beginPath();
+            mCtx.arc(cx + 0.5, cy + 0.5, 1.15, 0, Math.PI * 2);
+            mCtx.fill();
+          }
+        }
+
+        // Heal 1-pixel inter-country sliver gaps inside continents
+        const healed = new Uint8Array(vecOwner);
+        for (let y = 1; y < GEO_H - 1; y++) {
+          const row = y * GEO_W;
+          for (let x = 0; x < GEO_W; x++) {
+            const idx = row + x;
+            if (vecOwner[idx] !== 255) continue;
+            const nL = vecOwner[row + (x === 0 ? GEO_W - 1 : x - 1)];
+            const nR = vecOwner[row + (x === GEO_W - 1 ? 0 : x + 1)];
+            const nU = vecOwner[idx - GEO_W];
+            const nD = vecOwner[idx + GEO_W];
+            let cnt = 0, first = 255;
+            if (nL < 254) { cnt++; first = nL; }
+            if (nR < 254) { cnt++; if (first === 255) first = nR; }
+            if (nU < 254) { cnt++; if (first === 255) first = nU; }
+            if (nD < 254) { cnt++; if (first === 255) first = nD; }
+            if (cnt >= 3) healed[idx] = first;
+          }
+        }
+        vecOwner.set(healed);
+
+        // 2-pass water-only dilation so anti-aliased 2× shorelines never sample ocean fallback
+        let dilA = vecOwner;
+        let dilB = new Uint8Array(vecSize);
+        for (let pass = 0; pass < 2; pass++) {
+          const src = pass === 0 ? dilA : dilB;
+          const dst = pass === 0 ? dilB : dilA;
+          for (let y = 0; y < GEO_H; y++) {
+            const row = y * GEO_W;
+            const upRow = y > 0 ? row - GEO_W : row;
+            const dnRow = y < GEO_H - 1 ? row + GEO_W : row;
+            for (let x = 0; x < GEO_W; x++) {
+              const idx = row + x;
+              const v = src[idx];
+              if (v !== 255) {
+                dst[idx] = v;
+                continue;
+              }
+              const lx = x === 0 ? GEO_W - 1 : x - 1;
+              const rx = x === GEO_W - 1 ? 0 : x + 1;
+              let pick = 255;
+              if (src[row + lx] !== 255) pick = src[row + lx];
+              else if (src[row + rx] !== 255) pick = src[row + rx];
+              else if (src[upRow + x] !== 255) pick = src[upRow + x];
+              else if (src[dnRow + x] !== 255) pick = src[dnRow + x];
+              else if (src[upRow + lx] !== 255) pick = src[upRow + lx];
+              else if (src[upRow + rx] !== 255) pick = src[upRow + rx];
+              else if (src[dnRow + lx] !== 255) pick = src[dnRow + lx];
+              else if (src[dnRow + rx] !== 255) pick = src[dnRow + rx];
+              dst[idx] = pick;
+            }
+          }
+        }
+
+        if (vectorOwnerTexture) vectorOwnerTexture.dispose();
+        vectorOwnerTexture = new THREE.DataTexture(
+          dilA,
+          GEO_W,
+          GEO_H,
+          THREE.LuminanceFormat,
+          THREE.UnsignedByteType
+        );
+        vectorOwnerTexture.minFilter = THREE.NearestFilter;
+        vectorOwnerTexture.magFilter = THREE.NearestFilter;
+        vectorOwnerTexture.wrapS = THREE.RepeatWrapping;
+        vectorOwnerTexture.wrapT = THREE.ClampToEdgeWrapping;
+        vectorOwnerTexture.flipY = false;
+        vectorOwnerTexture.generateMipmaps = false;
+        vectorOwnerTexture.unpackAlignment = 1;
+        vectorOwnerTexture.needsUpdate = true;
+        hasVectorOwner = true;
+
+        if (hdUniforms) {
+          hdUniforms.uVectorOwnerTex.value = vectorOwnerTexture;
+          hdUniforms.uHasVectorOwner.value = 1.0;
         }
       }
 
       const maskData = mCtx.getImageData(0, 0, GEO_W, GEO_H).data;
-      vectorLandMask = new Uint8Array(GEO_W * GEO_H);
-      for (let i = 0, p = 0; i < vectorLandMask.length; i++, p += 4) {
+      vectorLandMask = new Uint8Array(vecSize);
+      for (let i = 0, p = 0; i < vecSize; i++, p += 4) {
         vectorLandMask[i] = maskData[p];
       }
 
@@ -546,6 +794,20 @@
   // ===========================================================================
   // 4. FAST GPU PALETTE & DILATED OWNER DATA SYNC (ZERO COASTAL BLEED)
   // ===========================================================================
+  function computeUniformOwners() {
+    uniformOwner.fill(-2); // -2 = unseen, -1 = split by Border Peace, >=0 = uniform owner
+    const bGrid = state.baseOwnerGrid;
+    const oGrid = state.ownerGrid;
+    for (let i = 0; i < GRID_SIZE; i++) {
+      const base = bGrid[i];
+      if (base >= ICE_ID) continue;
+      const cur = oGrid[i];
+      const u = uniformOwner[base];
+      if (u === -2) uniformOwner[base] = cur;
+      else if (u !== cur) uniformOwner[base] = -1;
+    }
+  }
+
   function syncPaletteTexture() {
     const allianceOverlay = (state.displayMode === 'alliances' && typeof computeAllianceOverlayMap === 'function')
       ? computeAllianceOverlayMap()
@@ -573,19 +835,33 @@
         eb = colorOwner.rgb[2];
       }
 
-      // Row 0 (v = 0.25): Rich, high-contrast Paradox land fill (deep enough that borders & text pop)
+      // Row 0 (v = 0.125): Rich, high-contrast Paradox land fill
       const p0 = id * 4;
       paletteData[p0]     = Math.min(255, Math.round(er * 0.42 + 8));
       paletteData[p0 + 1] = Math.min(255, Math.round(eg * 0.42 + 10));
       paletteData[p0 + 2] = Math.min(255, Math.round(eb * 0.42 + 15));
       paletteData[p0 + 3] = 255;
 
-      // Row 1 (v = 0.75): Crisp bright country border color (gold-yellow for vassals in Alliance mode)
+      // Row 1 (v = 0.375): Crisp bright country border color (gold-yellow for vassals in Alliance mode)
       const p1 = (256 + id) * 4;
       paletteData[p1]     = isVassalOutline ? 253 : Math.min(255, Math.round(er * 1.16 + 44));
       paletteData[p1 + 1] = isVassalOutline ? 224 : Math.min(255, Math.round(eg * 1.16 + 44));
       paletteData[p1 + 2] = isVassalOutline ? 71  : Math.min(255, Math.round(eb * 1.16 + 44));
       paletteData[p1 + 3] = 255;
+
+      // Row 2 (v = 0.625): Live metadata for 2× vector borders (flash, hovered/alive, uniform owner remap)
+      const inRed = state.flashRedSet && state.flashRedSet.has(id);
+      const inBlue = !inRed && state.flashBlueSet && state.flashBlueSet.has(id);
+      const flashByte = inRed ? 255 : (inBlue ? 128 : 0);
+      const metaFlags = (id === state.hoveredEmpId ? 1 : 0) | (emp.alive ? 2 : 0);
+      const uOwn = uniformOwner[id];
+      const remapByte = (uOwn >= 0 && uOwn < 253) ? uOwn : id;
+
+      const p2 = (512 + id) * 4;
+      paletteData[p2]     = flashByte;
+      paletteData[p2 + 1] = metaFlags;
+      paletteData[p2 + 2] = remapByte;
+      paletteData[p2 + 3] = 255;
     }
 
     // Index 254 = Antarctica glacial ice sheet
@@ -593,19 +869,21 @@
     paletteData[ice0] = 28; paletteData[ice0 + 1] = 44; paletteData[ice0 + 2] = 66; paletteData[ice0 + 3] = 255;
     const ice1 = (256 + 254) * 4;
     paletteData[ice1] = 74; paletteData[ice1 + 1] = 108; paletteData[ice1 + 2] = 148; paletteData[ice1 + 3] = 255;
+    const ice2 = (512 + 254) * 4;
+    paletteData[ice2] = 0; paletteData[ice2 + 1] = 2; paletteData[ice2 + 2] = 254; paletteData[ice2 + 3] = 255;
 
     // Index 255 = Water fallback
     const w0 = 255 * 4;
     paletteData[w0] = 7; paletteData[w0 + 1] = 15; paletteData[w0 + 2] = 32; paletteData[w0 + 3] = 255;
     const w1 = (256 + 255) * 4;
     paletteData[w1] = 24; paletteData[w1 + 1] = 52; paletteData[w1 + 2] = 88; paletteData[w1 + 3] = 255;
+    const w2 = (512 + 255) * 4;
+    paletteData[w2] = 0; paletteData[w2 + 1] = 0; paletteData[w2 + 2] = 255; paletteData[w2 + 3] = 255;
 
     paletteTexture.needsUpdate = true;
   }
 
   function syncOwnerAndPaletteTextures(forceFull) {
-    syncPaletteTexture();
-
     const cur = {
       tick: state.tickCount,
       phase: state.phase,
@@ -635,9 +913,13 @@
       cur.blueSize === lastOwnerSyncState.blueSize
     ) {
       lastOwnerSyncState.flashRebuild = cur.flashRebuild;
+      syncPaletteTexture();
       return;
     }
     lastOwnerSyncState = cur;
+
+    computeUniformOwners();
+    syncPaletteTexture();
 
     // Precompute per-empire flash code & flags for O(1) lookup inside pixel loop
     const flashByEmp = new Uint8Array(256);
@@ -652,6 +934,7 @@
       flagByEmp[state.hoveredEmpId] |= 1;
     }
 
+    const bGrid = state.baseOwnerGrid;
     const oGrid = state.ownerGrid;
     const cGrid = state.controlGrid;
 
@@ -672,7 +955,10 @@
         dilSrcFlash[i] = flashByEmp[own];
         const ctrl = cGrid[i];
         const occupied = (ctrl !== own && ctrl < ICE_ID);
-        dilSrcFlags[i] = flagByEmp[own] | (occupied ? 4 : 0);
+        const baseOwn = bGrid[i];
+        // Flag bit 1 (value 2) ONLY on countries sliced across multiple owners by a partial Border Peace
+        const isSplit = (baseOwn < ICE_ID && uniformOwner[baseOwn] === -1);
+        dilSrcFlags[i] = flagByEmp[own] | (isSplit ? 2 : 0) | (occupied ? 4 : 0);
         dilSrcCtrl[i] = occupied ? ctrl : own;
       }
     }
@@ -744,7 +1030,7 @@
   // ===========================================================================
   // 5. CUSTOM HD GLOBE SHADER MATERIAL
   //    • Vector-sharp 2× coastlines + dark shoreline ink outline
-  //    • Real-time GPU sub-pixel anti-aliased country borders (dynamic conquests!)
+  //    • Exact 2× Natural Earth 50m country & microstate borders (dynamic conquests!)
   //    • Crisp high-res diagonal occupation stripes
   //    • Strictly WATER-ONLY side-angled specular reflection (zero glare on land)
   //    • Unwashed, high-contrast borders rendered ON TOP of mountain relief
@@ -758,7 +1044,7 @@
     ownerTexture.flipY = false;
     ownerTexture.generateMipmaps = false;
 
-    paletteTexture = new THREE.DataTexture(paletteData, 256, 2, THREE.RGBAFormat, THREE.UnsignedByteType);
+    paletteTexture = new THREE.DataTexture(paletteData, 256, 4, THREE.RGBAFormat, THREE.UnsignedByteType);
     paletteTexture.minFilter = THREE.NearestFilter;
     paletteTexture.magFilter = THREE.NearestFilter;
     paletteTexture.wrapS = THREE.ClampToEdgeWrapping;
@@ -766,18 +1052,22 @@
     paletteTexture.flipY = false;
     paletteTexture.generateMipmaps = false;
 
-    // 1×1 dummy placeholder until initial geoTexture finishes baking
-    const dummyGeo = new THREE.DataTexture(new Uint8Array([0, 128, 0, 0]), 1, 1, THREE.RGBAFormat);
+    // 1×1 dummy placeholders until initial textures finish baking
+    const dummyGeo = new THREE.DataTexture(new Uint8Array([0, 128, 0, 255]), 1, 1, THREE.RGBAFormat);
     dummyGeo.needsUpdate = true;
+    const dummyVecOwner = new THREE.DataTexture(new Uint8Array([255]), 1, 1, THREE.LuminanceFormat, THREE.UnsignedByteType);
+    dummyVecOwner.needsUpdate = true;
 
     hdUniforms = {
-      uGeoTex:        { value: dummyGeo },
-      uOwnerTex:      { value: ownerTexture },
-      uPaletteTex:    { value: paletteTexture },
-      uSunDir:        { value: new THREE.Vector3(0.75, 0.42, 0.50).normalize() },
-      uFlashPulse:    { value: 0.0 },
-      uReliefEnabled: { value: 1.0 },
-      uHasVectorMask: { value: 0.0 }
+      uGeoTex:         { value: dummyGeo },
+      uVectorOwnerTex: { value: dummyVecOwner },
+      uOwnerTex:       { value: ownerTexture },
+      uPaletteTex:     { value: paletteTexture },
+      uSunDir:         { value: new THREE.Vector3(0.75, 0.42, 0.50).normalize() },
+      uFlashPulse:     { value: 0.0 },
+      uReliefEnabled:  { value: 1.0 },
+      uHasVectorMask:  { value: 0.0 },
+      uHasVectorOwner: { value: 0.0 }
     };
 
     const vertexShader = `
@@ -795,18 +1085,21 @@
 
     const fragmentShader = `
       uniform sampler2D uGeoTex;
+      uniform sampler2D uVectorOwnerTex;
       uniform sampler2D uOwnerTex;
       uniform sampler2D uPaletteTex;
       uniform vec3 uSunDir;
       uniform float uFlashPulse;
       uniform float uReliefEnabled;
       uniform float uHasVectorMask;
+      uniform float uHasVectorOwner;
 
       varying vec2 vUv;
       varying vec3 vWorldNormal;
       varying vec3 vWorldPos;
 
       const vec2 GRID_SIZE_F = vec2(1440.0, 720.0);
+      const vec2 VEC_SIZE_F  = vec2(2880.0, 1440.0);
 
       bool sameId(float a, float b) {
         return abs(a - b) < 0.0019;
@@ -814,12 +1107,21 @@
 
       vec3 getFillColor(float idNorm) {
         float idx = floor(idNorm * 255.0 + 0.5);
-        return texture2D(uPaletteTex, vec2((idx + 0.5) / 256.0, 0.25)).rgb;
+        return texture2D(uPaletteTex, vec2((idx + 0.5) / 256.0, 0.125)).rgb;
       }
 
       vec3 getBorderColor(float idNorm) {
         float idx = floor(idNorm * 255.0 + 0.5);
-        return texture2D(uPaletteTex, vec2((idx + 0.5) / 256.0, 0.75)).rgb;
+        return texture2D(uPaletteTex, vec2((idx + 0.5) / 256.0, 0.375)).rgb;
+      }
+
+      vec4 getEmpMeta(float idNorm) {
+        float idx = floor(idNorm * 255.0 + 0.5);
+        return texture2D(uPaletteTex, vec2((idx + 0.5) / 256.0, 0.625));
+      }
+
+      float remapVectorId(float rawId) {
+        return getEmpMeta(rawId).b;
       }
 
       void main() {
@@ -849,36 +1151,105 @@
         float w01 = (1.0 - f.x) * f.y;
         float w11 = f.x * f.y;
 
+        // Live 1440×720 reconstruction (for occupation stripes & Border-Peace-split countries)
+        float lid0 = s00.r;
+        float lid1 = s10.r;
+        float lid2 = s01.r;
+        float lid3 = s11.r;
+
+        float lwt0 = w00 + (sameId(lid1, lid0) ? w10 : 0.0) + (sameId(lid2, lid0) ? w01 : 0.0) + (sameId(lid3, lid0) ? w11 : 0.0);
+        float lwt1 = (sameId(lid0, lid1) ? w00 : 0.0) + w10 + (sameId(lid2, lid1) ? w01 : 0.0) + (sameId(lid3, lid1) ? w11 : 0.0);
+        float lwt2 = (sameId(lid0, lid2) ? w00 : 0.0) + (sameId(lid1, lid2) ? w10 : 0.0) + w01 + (sameId(lid3, lid2) ? w11 : 0.0);
+        float lwt3 = (sameId(lid0, lid3) ? w00 : 0.0) + (sameId(lid1, lid3) ? w10 : 0.0) + (sameId(lid2, lid3) ? w01 : 0.0) + w11;
+
+        vec4 liveBest = s00;
+        float liveBestWt = lwt0;
+        if (lwt1 > liveBestWt) { liveBestWt = lwt1; liveBest = s10; }
+        if (lwt2 > liveBestWt) { liveBestWt = lwt2; liveBest = s01; }
+        if (lwt3 > liveBestWt) { liveBestWt = lwt3; liveBest = s11; }
+
+        float fl0 = floor(s00.b * 255.0 + 0.5);
+        float fl1 = floor(s10.b * 255.0 + 0.5);
+        float fl2 = floor(s01.b * 255.0 + 0.5);
+        float fl3 = floor(s11.b * 255.0 + 0.5);
+        float anySplit = max(
+          max(mod(floor(fl0 * 0.5), 2.0), mod(floor(fl1 * 0.5), 2.0)),
+          max(mod(floor(fl2 * 0.5), 2.0), mod(floor(fl3 * 0.5), 2.0))
+        );
+
         // ---------------------------------------------------------------------
         // A. SUB-PIXEL SMOOTH TERRITORY & INTERNAL BORDER RECONSTRUCTION
-        //    Eliminates 90-degree staircase pixels & LinearFilter blur at any zoom!
+        //    Uses exact 2× (2880×1440) Natural Earth 50m polygons everywhere except
+        //    inside countries sliced by a partial Border Peace Treaty.
         // ---------------------------------------------------------------------
-        float id0 = s00.r;
-        float id1 = s10.r;
-        float id2 = s01.r;
-        float id3 = s11.r;
+        float bestId = liveBest.r;
+        float internalBorder = 0.0;
+        float myFlash = liveBest.g;
+        float f0 = s00.g;
+        float f1 = s10.g;
+        float f2 = s01.g;
+        float f3 = s11.g;
+        float fw00 = w00;
+        float fw10 = w10;
+        float fw01 = w01;
+        float fw11 = w11;
 
-        float wt0 = w00 + (sameId(id1, id0) ? w10 : 0.0) + (sameId(id2, id0) ? w01 : 0.0) + (sameId(id3, id0) ? w11 : 0.0);
-        float wt1 = (sameId(id0, id1) ? w00 : 0.0) + w10 + (sameId(id2, id1) ? w01 : 0.0) + (sameId(id3, id1) ? w11 : 0.0);
-        float wt2 = (sameId(id0, id2) ? w00 : 0.0) + (sameId(id1, id2) ? w10 : 0.0) + w01 + (sameId(id3, id2) ? w11 : 0.0);
-        float wt3 = (sameId(id0, id3) ? w00 : 0.0) + (sameId(id1, id3) ? w10 : 0.0) + (sameId(id2, id3) ? w01 : 0.0) + w11;
+        bool useVector = (uHasVectorOwner > 0.5) && (anySplit < 0.5);
 
-        vec4 bestSample = s00;
-        float bestWt = wt0;
-        if (wt1 > bestWt) { bestWt = wt1; bestSample = s10; }
-        if (wt2 > bestWt) { bestWt = wt2; bestSample = s01; }
-        if (wt3 > bestWt) { bestWt = wt3; bestSample = s11; }
+        if (useVector) {
+          vec2 vCoord = oUv * VEC_SIZE_F - 0.5;
+          vec2 vBase = floor(vCoord);
+          vec2 vf = fract(vCoord);
 
-        float secondWt = 0.0;
-        if (!sameId(id0, bestSample.r)) secondWt = max(secondWt, wt0);
-        if (!sameId(id1, bestSample.r)) secondWt = max(secondWt, wt1);
-        if (!sameId(id2, bestSample.r)) secondWt = max(secondWt, wt2);
-        if (!sameId(id3, bestSample.r)) secondWt = max(secondWt, wt3);
+          float vid0 = remapVectorId(texture2D(uVectorOwnerTex, (vBase + vec2(0.5, 0.5)) / VEC_SIZE_F).r);
+          float vid1 = remapVectorId(texture2D(uVectorOwnerTex, (vBase + vec2(1.5, 0.5)) / VEC_SIZE_F).r);
+          float vid2 = remapVectorId(texture2D(uVectorOwnerTex, (vBase + vec2(0.5, 1.5)) / VEC_SIZE_F).r);
+          float vid3 = remapVectorId(texture2D(uVectorOwnerTex, (vBase + vec2(1.5, 1.5)) / VEC_SIZE_F).r);
 
-        // Distance from nearest country-to-country border in smooth coverage space
-        float borderMargin = bestWt - secondWt;
-        float fwBorder = clamp(fwidth(borderMargin), 0.045, 0.42);
-        float internalBorder = 1.0 - smoothstep(0.55, 1.55, borderMargin / fwBorder);
+          float vw00 = (1.0 - vf.x) * (1.0 - vf.y);
+          float vw10 = vf.x * (1.0 - vf.y);
+          float vw01 = (1.0 - vf.x) * vf.y;
+          float vw11 = vf.x * vf.y;
+
+          float vwt0 = vw00 + (sameId(vid1, vid0) ? vw10 : 0.0) + (sameId(vid2, vid0) ? vw01 : 0.0) + (sameId(vid3, vid0) ? vw11 : 0.0);
+          float vwt1 = (sameId(vid0, vid1) ? vw00 : 0.0) + vw10 + (sameId(vid2, vid1) ? vw01 : 0.0) + (sameId(vid3, vid1) ? vw11 : 0.0);
+          float vwt2 = (sameId(vid0, vid2) ? vw00 : 0.0) + (sameId(vid1, vid2) ? vw10 : 0.0) + vw01 + (sameId(vid3, vid2) ? vw11 : 0.0);
+          float vwt3 = (sameId(vid0, vid3) ? vw00 : 0.0) + (sameId(vid1, vid3) ? vw10 : 0.0) + (sameId(vid2, vid3) ? vw01 : 0.0) + vw11;
+
+          bestId = vid0;
+          float bestWt = vwt0;
+          if (vwt1 > bestWt) { bestWt = vwt1; bestId = vid1; }
+          if (vwt2 > bestWt) { bestWt = vwt2; bestId = vid2; }
+          if (vwt3 > bestWt) { bestWt = vwt3; bestId = vid3; }
+
+          float secondWt = 0.0;
+          if (!sameId(vid0, bestId)) secondWt = max(secondWt, vwt0);
+          if (!sameId(vid1, bestId)) secondWt = max(secondWt, vwt1);
+          if (!sameId(vid2, bestId)) secondWt = max(secondWt, vwt2);
+          if (!sameId(vid3, bestId)) secondWt = max(secondWt, vwt3);
+
+          float borderMargin = bestWt - secondWt;
+          float fwBorder = clamp(fwidth(borderMargin), 0.045, 0.42);
+          internalBorder = 1.0 - smoothstep(0.55, 1.50, borderMargin / fwBorder);
+
+          // Crisp 2× war-alliance flashing codes
+          myFlash = getEmpMeta(bestId).r;
+          f0 = getEmpMeta(vid0).r;
+          f1 = getEmpMeta(vid1).r;
+          f2 = getEmpMeta(vid2).r;
+          f3 = getEmpMeta(vid3).r;
+          fw00 = vw00; fw10 = vw10; fw01 = vw01; fw11 = vw11;
+        } else {
+          float secondWt = 0.0;
+          if (!sameId(lid0, bestId)) secondWt = max(secondWt, lwt0);
+          if (!sameId(lid1, bestId)) secondWt = max(secondWt, lwt1);
+          if (!sameId(lid2, bestId)) secondWt = max(secondWt, lwt2);
+          if (!sameId(lid3, bestId)) secondWt = max(secondWt, lwt3);
+
+          float borderMargin = liveBestWt - secondWt;
+          float fwBorder = clamp(fwidth(borderMargin), 0.045, 0.42);
+          internalBorder = 1.0 - smoothstep(0.55, 1.55, borderMargin / fwBorder);
+        }
 
         // ---------------------------------------------------------------------
         // B. CRISP 2× VECTOR LAND / OCEAN MASK & SHORELINE BORDER
@@ -894,12 +1265,24 @@
         // ---------------------------------------------------------------------
         // C. DEEP BATHYMETRIC OCEAN + WATER-ONLY RELOCATED SUN SHEEN
         // ---------------------------------------------------------------------
-        vec3 deepNavy   = vec3(0.022, 0.046, 0.108);
-        vec3 midOcean   = vec3(0.032, 0.088, 0.175);
-        vec3 shallowSea = vec3(0.062, 0.205, 0.315);
+        vec3 deepAbyss    = vec3(0.016, 0.038, 0.098);
+        vec3 oceanRidge   = vec3(0.044, 0.138, 0.270);
+        vec3 contSlope    = vec3(0.068, 0.232, 0.390);
+        vec3 shallowShelf = vec3(0.118, 0.375, 0.535);
 
-        vec3 oceanCol = mix(deepNavy, midOcean, reliefOrSea * 0.62);
-        oceanCol = mix(oceanCol, shallowSea, bathyOrElev * 0.78);
+        // Deep-sea trenches, abyssal plains & mid-ocean ridges
+        float ridgeBand = smoothstep(0.12, 0.88, reliefOrSea);
+        vec3 oceanCol = mix(deepAbyss, oceanRidge, ridgeBand * 0.85);
+
+        // Two-tier bathymetry: broad continental slope + bright turquoise coastal shelf
+        float slopeMask = smoothstep(0.04, 0.62, bathyOrElev);
+        float shelfMask = smoothstep(0.45, 0.96, bathyOrElev);
+        oceanCol = mix(oceanCol, contSlope, slopeMask * 0.72);
+        oceanCol = mix(oceanCol, shallowShelf, shelfMask * 0.78);
+
+        // Subtle bathymetric depth contour shimmer along the continental drop-off
+        float shelfDrop = smoothstep(0.28, 0.42, bathyOrElev) * (1.0 - smoothstep(0.42, 0.56, bathyOrElev));
+        oceanCol += vec3(0.03, 0.09, 0.14) * shelfDrop * 0.55;
 
         // Ultra-crisp analytical lat/lon tactical graticule (never blurs on zoom)
         vec2 gridCoord = vUv * vec2(24.0, 12.0);
@@ -930,12 +1313,14 @@
         // ---------------------------------------------------------------------
         // D. RICH PARADOX LAND FILL + SMOOTH MOUNTAIN RELIEF (ZERO GLARE ON LAND)
         // ---------------------------------------------------------------------
-        vec3 fillCol = getFillColor(bestSample.r);
-        vec3 bordCol = getBorderColor(bestSample.r);
+        vec3 fillCol = getFillColor(bestId);
+        vec3 bordCol = getBorderColor(bestId);
 
-        float flags = floor(bestSample.b * 255.0 + 0.5);
-        float isHovered = mod(flags, 2.0);
-        float isOccupied = step(4.0, flags);
+        float liveFlags = floor(liveBest.b * 255.0 + 0.5);
+        float isHovered = useVector
+          ? mod(floor(getEmpMeta(bestId).g * 255.0 + 0.5), 2.0)
+          : mod(liveFlags, 2.0);
+        float isOccupied = step(4.0, liveFlags);
 
         // Hover highlight
         if (isHovered > 0.5) {
@@ -945,7 +1330,7 @@
 
         // High-resolution anti-aliased diagonal occupation stripes
         if (isOccupied > 0.5) {
-          vec3 attFill = getFillColor(bestSample.a);
+          vec3 attFill = getFillColor(liveBest.a);
           vec3 attStripe = min(vec3(1.0), attFill * 1.65 + vec3(0.05));
           vec3 darkBase = fillCol * 0.62;
           float stripeCoord = vUv.x * 420.0 + vUv.y * 210.0;
@@ -969,11 +1354,6 @@
         // ---------------------------------------------------------------------
         // E. COHESIVE PULSING WAR-ALLIANCE BORDERS (RED ENEMIES / BLUE ALLIES)
         // ---------------------------------------------------------------------
-        float f0 = s00.g;
-        float f1 = s10.g;
-        float f2 = s01.g;
-        float f3 = s11.g;
-        float myFlash = bestSample.g;
         bool inRed = myFlash > 0.75;
         bool inBlue = (!inRed && myFlash > 0.25);
 
@@ -983,10 +1363,10 @@
 
         if (inRed || inBlue) {
           float sameFlashCov =
-            (sameId(f0, myFlash) ? w00 : 0.0) +
-            (sameId(f1, myFlash) ? w10 : 0.0) +
-            (sameId(f2, myFlash) ? w01 : 0.0) +
-            (sameId(f3, myFlash) ? w11 : 0.0);
+            (sameId(f0, myFlash) ? fw00 : 0.0) +
+            (sameId(f1, myFlash) ? fw10 : 0.0) +
+            (sameId(f2, myFlash) ? fw01 : 0.0) +
+            (sameId(f3, myFlash) ? fw11 : 0.0);
           float fEdge = max(0.0, sameFlashCov - 0.5) * 2.0;
           float fwF = clamp(fwidth(fEdge), 0.045, 0.40);
           float landOuterF = 1.0 - smoothstep(0.65, 1.9, fEdge / fwF);
@@ -1278,11 +1658,11 @@
   function syncVisualToggleButtons() {
     const hd = VISUAL_OPTS.hdEnabled;
     if (desktopGfxBtn) {
-      desktopGfxBtn.textContent = hd ? '✨ HD v5' : '✨ Classic';
+      desktopGfxBtn.textContent = hd ? '✨ HD v7' : '✨ Classic';
       desktopGfxBtn.classList.toggle('active', hd);
     }
     if (mobileGfxBtn) {
-      mobileGfxBtn.textContent = hd ? '✨ Graphics: HD v5' : '✨ Graphics: Classic';
+      mobileGfxBtn.textContent = hd ? '✨ Graphics: HD v7' : '✨ Graphics: Classic';
       mobileGfxBtn.classList.toggle('active', hd);
     }
   }
@@ -1427,7 +1807,7 @@
     hookRenderLoop();
 
     window.FRONTLINES_VISUALS = {
-      version: 5,
+      version: 7,
       opts: VISUAL_OPTS,
       setHD(enabled) {
         VISUAL_OPTS.hdEnabled = !!enabled;
