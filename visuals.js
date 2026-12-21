@@ -1,10 +1,11 @@
 // =============================================================================
-// FRONTLINES: WORLD 3D — HD GRAPHICS & VECTOR-SHARP GLOBE ENGINE (visuals.js v7)
+// FRONTLINES: WORLD 3D — HD GRAPHICS & VECTOR-SHARP GLOBE ENGINE (visuals.js v8)
 // Standalone visual upgrade module that hooks cleanly into index.html.
 // Features:
 //   • Crisp 2× (2880×1440) Natural Earth 50m vector coastlines, borders & microstates
 //   • Accurate tiny footprints for Vatican, San Marino, Liechtenstein, Maldives & islands
-//   • Rich two-tier ocean bathymetry (continental shelves, slopes & abyssal ridges)
+//   • Smooth spherical-Euclidean ocean bathymetry (Mid-Atlantic Ridge, trenches, shelves & 3D seafloor relief)
+//   • Compact, non-intrusive mobile Diplomacy panel styling
 //   • Borders & coastlines rendered crisp ON TOP of relief (never washed out)
 //   • Strictly water-only, toned-down side-angled orbital sun gleam (0% glare on land)
 //   • Geo-accurate shaded mountain relief (35 real mountain belts) with zero bump-map moiré
@@ -293,19 +294,272 @@
   }
 
   // ===========================================================================
+  // 2B. GEO-ACCURATE OCEAN BATHYMETRY (MID-OCEAN RIDGES, TRENCHES & SHELVES)
+  // ===========================================================================
+  const OCEAN_RIDGES = [
+    // Mid-Atlantic Ridge (Iceland -> Azores -> Equatorial -> South Atlantic -> Bouvet)
+    { width: 5.8, height: 0.27, pts: [[-18, 65], [-28, 54], [-30, 39], [-43, 24], [-40, 11], [-30, 1], [-14, -3], [-13, -22], [-12, -38], [0, -54]] },
+    // Southwest & Central Indian Ridge -> Carlsberg Ridge
+    { width: 5.5, height: 0.24, pts: [[0, -54], [35, -44], [60, -32], [68, -22], [66, -7], [60, 5], [50, 12]] },
+    // Southeast Indian & Pacific-Antarctic Ridge
+    { width: 6.2, height: 0.24, pts: [[68, -22], [82, -36], [115, -49], [146, -53], [178, -60], [-145, -56], [-115, -37]] },
+    // East Pacific Rise
+    { width: 6.0, height: 0.25, pts: [[-115, -37], [-110, -23], [-104, -5], [-104, 10], [-108, 22]] },
+    // Hawaiian-Emperor Seamount Chain
+    { width: 3.4, height: 0.22, pts: [[-155, 19], [-178, 28], [170, 42], [166, 52]] },
+    // Ninety East Ridge (Indian Ocean)
+    { width: 3.2, height: 0.19, pts: [[90, 5], [89, -15], [88, -32]] },
+    // Walvis Ridge (South Atlantic)
+    { width: 3.6, height: 0.19, pts: [[-12, -37], [3, -27], [12, -19]] }
+  ];
+
+  const OCEAN_TRENCHES = [
+    // Mariana & Izu-Bonin Trench
+    { width: 2.3, depth: 0.24, pts: [[142, 34], [147, 22], [145, 13], [139, 9]] },
+    // Japan & Kuril-Kamchatka Trench
+    { width: 2.4, depth: 0.22, pts: [[143, 35], [146, 41], [155, 47], [163, 55]] },
+    // Aleutian Trench
+    { width: 2.5, depth: 0.21, pts: [[166, 54], [-178, 50.5], [-160, 53.5], [-148, 58]] },
+    // Tonga-Kermadec Trench
+    { width: 2.3, depth: 0.23, pts: [[-173, -15], [-174.5, -24], [-176.5, -35]] },
+    // Peru-Chile Trench
+    { width: 2.4, depth: 0.21, pts: [[-81.5, -5], [-76.5, -15], [-72, -25], [-74, -40]] },
+    // Puerto Rico & Cayman Trench
+    { width: 2.2, depth: 0.20, pts: [[-82, 19], [-74, 19.5], [-66, 19.8], [-61, 16]] },
+    // Java (Sunda) Trench
+    { width: 2.4, depth: 0.21, pts: [[95, 2], [103, -7], [115, -11], [124, -10]] },
+    // Philippine Trench
+    { width: 2.2, depth: 0.21, pts: [[127.5, 14], [127.5, 5]] }
+  ];
+
+  // Real broad shallow continental shelves & banks [lon, lat, radLon, radLat, boost]
+  const SHALLOW_BANKS = [
+    [-51.0, 45.5, 7.5, 4.2, 0.42],  // Grand Banks of Newfoundland
+    [3.5, 56.0, 6.2, 4.5, 0.50],    // North Sea Shelf
+    [-4.5, 49.8, 5.5, 3.0, 0.42],   // Celtic Sea & English Channel
+    [19.5, 58.5, 6.5, 4.5, 0.45],   // Baltic Sea
+    [46.0, 73.0, 16.0, 5.5, 0.44],  // Barents & Kara Shelf
+    [152.0, 72.5, 22.0, 4.8, 0.42], // East Siberian Shelf
+    [-168.0, 60.5, 12.0, 5.5, 0.44],// Bering Sea Shelf
+    [-85.0, 60.0, 9.5, 5.2, 0.46],  // Hudson Bay
+    [-77.0, 24.0, 5.2, 3.2, 0.46],  // Bahamas & Florida Banks
+    [-90.5, 22.0, 5.0, 3.0, 0.40],  // Campeche / Yucatan Bank
+    [-63.0, -46.0, 6.8, 7.5, 0.48], // Patagonian & Falkland Shelf
+    [108.0, 3.0, 8.5, 7.0, 0.50],   // Sunda Shelf (South China / Java Sea)
+    [123.0, 33.5, 6.5, 5.5, 0.46],  // Yellow & East China Sea
+    [132.5, -10.5, 9.5, 4.5, 0.48], // Sahul / Arafura Shelf
+    [51.5, 26.5, 5.2, 2.6, 0.52],   // Persian Gulf
+    [14.5, 34.5, 5.5, 2.8, 0.34]    // Strait of Sicily / Tunisian Shelf
+  ];
+
+  // Point-to-segment distance in spherical-tangent degrees (handles ±180° dateline wrap)
+  function evalPolylineFeature(lonDeg, latDeg, list, isTrench) {
+    const cosLat = Math.max(0.22, Math.cos((latDeg * Math.PI) / 180));
+    let best = 0;
+    for (let f = 0; f < list.length; f++) {
+      const feat = list[f];
+      const pts = feat.pts;
+      const invW = 1.0 / feat.width;
+      const amp = isTrench ? feat.depth : feat.height;
+      let minD2 = 1e9;
+
+      for (let i = 0; i < pts.length - 1; i++) {
+        const ax = pts[i][0], ay = pts[i][1];
+        let bx = pts[i + 1][0], by = pts[i + 1][1];
+        // Unwrap segment across antimeridian if needed
+        if (bx - ax > 180) bx -= 360;
+        else if (bx - ax < -180) bx += 360;
+
+        let px = lonDeg;
+        if (px - ax > 180) px -= 360;
+        else if (px - ax < -180) px += 360;
+
+        const abx = (bx - ax) * cosLat;
+        const aby = by - ay;
+        const apx = (px - ax) * cosLat;
+        const apy = latDeg - ay;
+        const abLen2 = abx * abx + aby * aby;
+        const t = abLen2 > 1e-6 ? Math.max(0, Math.min(1, (apx * abx + apy * aby) / abLen2)) : 0;
+        const dx = apx - abx * t;
+        const dy = apy - aby * t;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < minD2) minD2 = d2;
+      }
+
+      const normD2 = minD2 * invW * invW;
+      if (normD2 < 4.5) {
+        const v = Math.exp(-normD2 * 1.45) * amp;
+        if (v > best) best = v;
+      }
+    }
+    return best;
+  }
+
+  function evalShallowBanks(lonDeg, latDeg) {
+    let best = 0;
+    for (let i = 0; i < SHALLOW_BANKS.length; i++) {
+      const b = SHALLOW_BANKS[i];
+      let dLon = lonDeg - b[0];
+      if (dLon > 180) dLon -= 360;
+      else if (dLon < -180) dLon += 360;
+      const dLat = latDeg - b[1];
+      const rx = dLon / b[2];
+      const ry = dLat / b[3];
+      const d2 = rx * rx + ry * ry;
+      if (d2 < 3.0) {
+        const v = Math.exp(-d2 * 1.55) * b[4];
+        if (v > best) best = v;
+      }
+    }
+    return best;
+  }
+
+  // Exact O(N) 1D Squared Euclidean Distance Transform (Felzenszwalb-Huttenlocher)
+  // Produces 100% circular, organic coastal contours — zero Manhattan diamonds!
+  function dt1D(f, n, out, vBuf, zBuf) {
+    let k = 0;
+    vBuf[0] = 0;
+    zBuf[0] = -1e20;
+    zBuf[1] = 1e20;
+    for (let q = 1; q < n; q++) {
+      let s = ((f[q] + q * q) - (f[vBuf[k]] + vBuf[k] * vBuf[k])) / (2 * q - 2 * vBuf[k]);
+      while (k > 0 && s <= zBuf[k]) {
+        k--;
+        s = ((f[q] + q * q) - (f[vBuf[k]] + vBuf[k] * vBuf[k])) / (2 * q - 2 * vBuf[k]);
+      }
+      k++;
+      vBuf[k] = q;
+      zBuf[k] = s;
+      zBuf[k + 1] = 1e20;
+    }
+    k = 0;
+    for (let q = 0; q < n; q++) {
+      while (zBuf[k + 1] < q) k++;
+      const d = q - vBuf[k];
+      out[q] = d * d + f[vBuf[k]];
+    }
+  }
+
+  // ===========================================================================
   // 3. CRISP 2× (2880×1440) STATIC GEOGRAPHY TEXTURE (uGeoTex)
   //    R = Vector Coastline Land Mask (anti-aliased Natural Earth 50m)
-  //    G = Smooth Directional Mountain Hillshade (land) / Seafloor Texture (water)
-  //    B = Mountain Elevation (land) / Smooth Continental Shelf Bathymetry (water)
+  //    G = Smooth Directional Hillshade (land mountains / 3D ocean floor topography)
+  //    B = Mountain Elevation (land) / True Euclidean Bathymetric Depth (water)
   //    A = 255 (always opaque so no GPU/browser can ever premultiply lowlands away)
   // ===========================================================================
   function bakeGeoTexture(hiResLandMask) {
     try {
       const baseGrid = state.baseOwnerGrid;
 
-      // 1. Compute terrain height & ocean floor texture on 720×360 (smoothly upscaled)
+      // 1. Build 720×360 binary land mask & local landmass density (continents vs tiny volcanic islands)
+      const landHalf = new Float32Array(HALF_SIZE);
+      for (let hy = 0; hy < HALF_H; hy++) {
+        const hRow = hy * HALF_W;
+        for (let hx = 0; hx < HALF_W; hx++) {
+          let isLand = 0;
+          if (hiResLandMask) {
+            const gy0 = hy * 4;
+            const gx0 = hx * 4;
+            let sum = 0;
+            for (let dy = 0; dy < 4; dy++) {
+              const gRow = (gy0 + dy) * GEO_W + gx0;
+              sum += hiResLandMask[gRow] + hiResLandMask[gRow + 1] + hiResLandMask[gRow + 2] + hiResLandMask[gRow + 3];
+            }
+            if (sum >= 256) isLand = 1;
+          } else {
+            const by = hy * 2;
+            const bx = hx * 2;
+            if (
+              baseGrid[by * GRID_W + bx] !== WATER_ID ||
+              baseGrid[by * GRID_W + bx + 1] !== WATER_ID ||
+              baseGrid[(by + 1) * GRID_W + bx] !== WATER_ID ||
+              baseGrid[(by + 1) * GRID_W + bx + 1] !== WATER_ID
+            ) {
+              isLand = 1;
+            }
+          }
+          landHalf[hRow + hx] = isLand;
+        }
+      }
+
+      // Separable blur of landHalf (radius 10) to measure continental mass vs tiny mid-ocean islands
+      // Continents get broad shelves; volcanic islands (Cabo Verde, Azores, Pacific) get tight, realistic rims!
+      const blurTmp = new Float32Array(HALF_SIZE);
+      const landDensity = new Float32Array(HALF_SIZE);
+      const BLUR_R = 10;
+      const BLUR_INV = 1.0 / (BLUR_R * 2 + 1);
+      for (let hy = 0; hy < HALF_H; hy++) {
+        const row = hy * HALF_W;
+        let acc = 0;
+        for (let dx = -BLUR_R; dx <= BLUR_R; dx++) {
+          acc += landHalf[row + ((dx + HALF_W) % HALF_W)];
+        }
+        for (let hx = 0; hx < HALF_W; hx++) {
+          blurTmp[row + hx] = acc * BLUR_INV;
+          acc -= landHalf[row + ((hx - BLUR_R + HALF_W) % HALF_W)];
+          acc += landHalf[row + ((hx + BLUR_R + 1) % HALF_W)];
+        }
+      }
+      for (let hx = 0; hx < HALF_W; hx++) {
+        let acc = 0;
+        for (let dy = -BLUR_R; dy <= BLUR_R; dy++) {
+          const cy = Math.max(0, Math.min(HALF_H - 1, dy));
+          acc += blurTmp[cy * HALF_W + hx];
+        }
+        for (let hy = 0; hy < HALF_H; hy++) {
+          landDensity[hy * HALF_W + hx] = acc * BLUR_INV;
+          const prevY = Math.max(0, hy - BLUR_R);
+          const nextY = Math.min(HALF_H - 1, hy + BLUR_R + 1);
+          acc -= blurTmp[prevY * HALF_W + hx];
+          acc += blurTmp[nextY * HALF_W + hx];
+        }
+      }
+
+      // 2. Exact 2D Spherical-Tangent Euclidean Distance Transform on 720×360
+      const INF = 1e7;
+      const vertDistSq = new Float32Array(HALF_SIZE);
+      const euclidDist = new Float32Array(HALF_SIZE);
+      const colIn = new Float32Array(HALF_H);
+      const colOut = new Float32Array(HALF_H);
+      const PAD = 72;
+      const rowLen = HALF_W + PAD * 2;
+      const rowIn = new Float32Array(rowLen);
+      const rowOut = new Float32Array(rowLen);
+      const vBuf = new Int32Array(Math.max(HALF_H, rowLen));
+      const zBuf = new Float32Array(Math.max(HALF_H, rowLen) + 1);
+
+      // Vertical pass (meridional distance)
+      for (let hx = 0; hx < HALF_W; hx++) {
+        for (let hy = 0; hy < HALF_H; hy++) {
+          colIn[hy] = landHalf[hy * HALF_W + hx] > 0.5 ? 0 : INF;
+        }
+        dt1D(colIn, HALF_H, colOut, vBuf, zBuf);
+        for (let hy = 0; hy < HALF_H; hy++) {
+          vertDistSq[hy * HALF_W + hx] = colOut[hy];
+        }
+      }
+
+      // Horizontal pass (periodic wrap + cosine-latitude correction so high-latitude shelves are truly circular)
+      for (let hy = 0; hy < HALF_H; hy++) {
+        const latRad = (0.5 - (hy + 0.5) / HALF_H) * Math.PI;
+        const cosLat = Math.max(0.18, Math.cos(latRad));
+        const cos2 = cosLat * cosLat;
+        const invCos2 = 1.0 / cos2;
+        const hRow = hy * HALF_W;
+
+        for (let i = 0; i < rowLen; i++) {
+          const sx = (i - PAD + HALF_W) % HALF_W;
+          rowIn[i] = vertDistSq[hRow + sx] * invCos2;
+        }
+        dt1D(rowIn, rowLen, rowOut, vBuf, zBuf);
+        for (let hx = 0; hx < HALF_W; hx++) {
+          euclidDist[hRow + hx] = Math.sqrt(Math.max(0, rowOut[hx + PAD] * cos2));
+        }
+      }
+
+      // 3. Compute high-detail mountain elevation & authentic ocean floor bathymetry on 720×360
       const halfLandElev = new Float32Array(HALF_SIZE);
-      const halfOceanNoise = new Float32Array(HALF_SIZE);
+      const halfOceanElev = new Float32Array(HALF_SIZE);
 
       for (let hy = 0; hy < HALF_H; hy++) {
         const latDeg = 90 - ((hy + 0.5) / HALF_H) * 180;
@@ -315,108 +569,81 @@
         const hRow = hy * HALF_W;
 
         for (let hx = 0; hx < HALF_W; hx++) {
+          const idx = hRow + hx;
           const lonDeg = ((hx + 0.5) / HALF_W) * 360 - 180;
           const lonRad = (lonDeg * Math.PI) / 180;
           const sx = Math.cos(lonRad) * cosLat;
           const sz = Math.sin(lonRad) * cosLat;
 
+          // Land mountains
           const mtnBelt = evaluateMountainWeight(lonDeg, latDeg);
           const ridge = ridged3D(sx * 10.5, sy * 10.5, sz * 10.5, 4);
           const broad = fbm3D(sx * 4.2 + 3.1, sy * 4.2 - 1.7, sz * 4.2 + 2.4, 3);
-          halfLandElev[hRow + hx] = Math.min(1.0, broad * 0.20 + ridge * (0.22 + mtnBelt * 0.85) + mtnBelt * 0.36);
+          halfLandElev[idx] = Math.min(1.0, broad * 0.20 + ridge * (0.22 + mtnBelt * 0.85) + mtnBelt * 0.36);
 
-          const seaFloor = fbm3D(sx * 5.2 - 4.2, sy * 5.2 + 1.9, sz * 5.2 - 2.6, 3);
-          const seaRidge = ridged3D(sx * 3.6 + 1.4, sy * 3.6 - 2.2, sz * 3.6 + 0.9, 2);
-          const rawSea = seaFloor * 0.58 + seaRidge * 0.42;
-          // Stretch ocean floor contrast so abyssal basins & mid-ocean ridges read clearly
-          halfOceanNoise[hRow + hx] = Math.max(0.0, Math.min(1.0, (rawSea - 0.28) * 1.95));
+          // Ocean floor topography: domain-warped multi-scale abyssal terrain + real ridges/trenches/shelves
+          const wX = (fbm3D(sx * 3.4 + 2.1, sy * 3.4 - 1.5, sz * 3.4 + 0.7, 2) - 0.5) * 0.42;
+          const wY = (fbm3D(sx * 3.4 - 1.8, sy * 3.4 + 2.6, sz * 3.4 - 1.2, 2) - 0.5) * 0.42;
+          const abyssBasin = fbm3D((sx + wX) * 5.8, (sy + wY) * 5.8, (sz - wX) * 5.8, 4);
+          const fractureRidge = ridged3D((sx + wY) * 9.5 + 1.2, (sy - wX) * 9.5 - 2.1, (sz + wX) * 9.5 + 0.8, 3);
+          const fineSeamount = ridged3D(sx * 18.0 - 3.0, sy * 18.0 + 1.7, sz * 18.0 - 2.4, 2);
+
+          // Real mid-ocean ridges & trenches (with organic rocky texture)
+          const realRidge = evalPolylineFeature(lonDeg, latDeg, OCEAN_RIDGES, false);
+          const realTrench = evalPolylineFeature(lonDeg, latDeg, OCEAN_TRENCHES, true);
+          const shallowBank = evalShallowBanks(lonDeg, latDeg);
+
+          // Organic continental shelf from smooth Euclidean distance + landmass-size scaling
+          const d = euclidDist[idx];
+          const shelfWarp = (fbm3D(sx * 11.0 + 4.3, sy * 11.0 - 2.1, sz * 11.0 + 1.9, 3) - 0.5) * 4.2;
+          const massScale = Math.max(0.28, Math.min(1.0, landDensity[idx] * 2.65));
+          const maxShelfRadius = 3.2 + 13.5 * massScale; // Tiny islands ~4px; continents ~17px (~8.5° smooth slope)
+          const effD = Math.max(0, d + shelfWarp * massScale);
+          const shelfT = Math.max(0, 1.0 - effD / maxShelfRadius);
+          const shelfBoost = Math.pow(shelfT, 1.65) * (0.42 + 0.28 * massScale);
+
+          // Combine into physical bathymetric height (0 = Mariana Trench, 0.26 = abyss, 0.52 = ridge, 0.85+ = shelf)
+          let bathy = 0.14 + abyssBasin * 0.19 + fractureRidge * 0.13 + fineSeamount * 0.05;
+          bathy += realRidge * (0.68 + 0.62 * fractureRidge);
+          bathy -= realTrench * (0.85 + 0.30 * (1.0 - abyssBasin));
+          bathy += Math.max(shelfBoost, shallowBank * (0.72 + 0.45 * abyssBasin));
+          if (landHalf[idx] > 0.5) bathy = Math.max(bathy, 0.94);
+
+          halfOceanElev[idx] = Math.max(0.0, Math.min(1.0, bathy));
         }
       }
 
-      // Compute smooth directional hillshade on 720×360 so terrain relief has zero pixel stair-stepping
-      const halfShade = new Float32Array(HALF_SIZE);
+      // 4. Compute smooth 3D directional hillshade for BOTH land mountains AND ocean floor relief
+      const halfLandShade = new Float32Array(HALF_SIZE);
+      const halfOceanShade = new Float32Array(HALF_SIZE);
+
       for (let hy = 0; hy < HALF_H; hy++) {
         const row = hy * HALF_W;
         const upRow = Math.max(0, hy - 1) * HALF_W;
         const dnRow = Math.min(HALF_H - 1, hy + 1) * HALF_W;
         for (let hx = 0; hx < HALF_W; hx++) {
           const idx = row + hx;
-          const hL = halfLandElev[row + ((hx - 1 + HALF_W) % HALF_W)];
-          const hR = halfLandElev[row + ((hx + 1) % HALF_W)];
-          const hU = halfLandElev[upRow + hx];
-          const hD = halfLandElev[dnRow + hx];
-          const dx = (hR - hL) * 6.8;
-          const dy = (hD - hU) * 6.8;
-          const invLen = 1.0 / Math.sqrt(dx * dx + dy * dy + 1.0);
-          const nx = -dx * invLen;
-          const ny = -dy * invLen;
-          const nz = invLen;
-          const diff = nx * -0.62 + ny * -0.58 + nz * 0.52;
-          const elevLift = (halfLandElev[idx] - 0.35) * 0.32;
-          halfShade[idx] = Math.max(0.0, Math.min(1.0, 0.24 + Math.max(0, diff) * 0.66 + elevLift));
+          const lx = (hx - 1 + HALF_W) % HALF_W;
+          const rx = (hx + 1) % HALF_W;
+
+          // Land mountain hillshade
+          const ldx = (halfLandElev[row + rx] - halfLandElev[row + lx]) * 6.8;
+          const ldy = (halfLandElev[dnRow + hx] - halfLandElev[upRow + hx]) * 6.8;
+          const lInv = 1.0 / Math.sqrt(ldx * ldx + ldy * ldy + 1.0);
+          const lDiff = (-ldx * -0.62 - ldy * -0.58 + 0.52) * lInv;
+          const lLift = (halfLandElev[idx] - 0.35) * 0.32;
+          halfLandShade[idx] = Math.max(0.0, Math.min(1.0, 0.24 + Math.max(0, lDiff) * 0.66 + lLift));
+
+          // Ocean seafloor topography hillshade (brings out Mid-Atlantic Ridge, trenches & slope drop-offs!)
+          const odx = (halfOceanElev[row + rx] - halfOceanElev[row + lx]) * 11.5;
+          const ody = (halfOceanElev[dnRow + hx] - halfOceanElev[upRow + hx]) * 11.5;
+          const oInv = 1.0 / Math.sqrt(odx * odx + ody * ody + 1.0);
+          const oDiff = (-odx * -0.64 - ody * -0.56 + 0.52) * oInv;
+          halfOceanShade[idx] = Math.max(0.0, Math.min(1.0, 0.20 + Math.max(0, oDiff) * 0.78));
         }
       }
 
-      // 2. Coastal distance BFS on 1440×720 for smooth continental shelf bathymetry
-      const MAX_WATER_DIST = 54;
-      const waterDist = new Uint8Array(GRID_SIZE);
-      waterDist.fill(255);
-      const queue = new Int32Array(GRID_SIZE);
-      let qHead = 0;
-      let qTail = 0;
-
-      for (let y = 1; y < GRID_H - 1; y++) {
-        const row = y * GRID_W;
-        for (let x = 0; x < GRID_W; x++) {
-          const idx = row + x;
-          if (baseGrid[idx] !== WATER_ID) continue;
-          if (
-            baseGrid[row + wrapX(x - 1)] !== WATER_ID ||
-            baseGrid[row + wrapX(x + 1)] !== WATER_ID ||
-            baseGrid[idx - GRID_W] !== WATER_ID ||
-            baseGrid[idx + GRID_W] !== WATER_ID
-          ) {
-            waterDist[idx] = 1;
-            queue[qTail++] = idx;
-          }
-        }
-      }
-      while (qHead < qTail) {
-        const curr = queue[qHead++];
-        const d = waterDist[curr];
-        if (d >= MAX_WATER_DIST) continue;
-        const cx = curr % GRID_W;
-        const cy = (curr - cx) / GRID_W;
-        const row = cy * GRID_W;
-        const nextD = d + 1;
-
-        const nL = row + wrapX(cx - 1);
-        if (baseGrid[nL] === WATER_ID && waterDist[nL] === 255) { waterDist[nL] = nextD; queue[qTail++] = nL; }
-        const nR = row + wrapX(cx + 1);
-        if (baseGrid[nR] === WATER_ID && waterDist[nR] === 255) { waterDist[nR] = nextD; queue[qTail++] = nR; }
-        if (cy > 0) {
-          const nU = curr - GRID_W;
-          if (baseGrid[nU] === WATER_ID && waterDist[nU] === 255) { waterDist[nU] = nextD; queue[qTail++] = nU; }
-        }
-        if (cy < GRID_H - 1) {
-          const nD = curr + GRID_W;
-          if (baseGrid[nD] === WATER_ID && waterDist[nD] === 255) { waterDist[nD] = nextD; queue[qTail++] = nD; }
-        }
-      }
-
-      // Convert water distance to smooth shelf field on 1440×720
-      const shelfGrid = new Float32Array(GRID_SIZE);
-      for (let i = 0; i < GRID_SIZE; i++) {
-        if (baseGrid[i] !== WATER_ID) {
-          shelfGrid[i] = 1.0;
-        } else {
-          const wd = waterDist[i];
-          const t = wd >= MAX_WATER_DIST ? 1.0 : (wd - 1) / (MAX_WATER_DIST - 1);
-          shelfGrid[i] = Math.pow(1.0 - t, 1.75);
-        }
-      }
-
-      // Bilinear samplers for smooth 2× upscaling
+      // Smooth bilinear sampler from 720×360 -> 2880×1440
       function sampleHalf(arr, gx, gy) {
         const fx = gx * 0.25 - 0.5;
         const fy = gy * 0.25 - 0.5;
@@ -432,23 +659,7 @@
                (arr[r1 + x0] * (1 - tx) + arr[r1 + x1] * tx) * ty;
       }
 
-      function sampleBaseBilinear(arr, gx, gy) {
-        const fx = gx * 0.5 - 0.25;
-        const fy = gy * 0.5 - 0.25;
-        const x0 = wrapX(Math.floor(fx));
-        const x1 = wrapX(x0 + 1);
-        const y0 = Math.max(0, Math.min(GRID_H - 1, Math.floor(fy)));
-        const y1 = Math.min(GRID_H - 1, y0 + 1);
-        const tx = fx - Math.floor(fx);
-        const ty = Math.max(0, Math.min(1, fy - y0));
-        const r0 = y0 * GRID_W;
-        const r1 = y1 * GRID_W;
-        return (arr[r0 + x0] * (1 - tx) + arr[r0 + x1] * tx) * (1 - ty) +
-               (arr[r1 + x0] * (1 - tx) + arr[r1 + x1] * tx) * ty;
-      }
-
-      // 3. Build raw 2880×1440 RGBA DataTexture for uGeoTex
-      //    Alpha is always 255 so premultiplication can NEVER hide lowlands.
+      // 5. Pack raw 2880×1440 RGBA DataTexture for uGeoTex (alpha always 255)
       const geoBytes = new Uint8Array(GEO_W * GEO_H * 4);
 
       for (let gy = 0; gy < GEO_H; gy++) {
@@ -461,18 +672,17 @@
           if (hiResLandMask) {
             landVal = hiResLandMask[gIdx];
           } else {
-            // Smooth fallback before vector raster finishes
             const bx = gx >> 1;
             landVal = baseGrid[bRow + bx] !== WATER_ID ? 255 : 0;
           }
 
           const isLand = landVal >= 128;
           const gChannel = isLand
-            ? Math.round(sampleHalf(halfShade, gx, gy) * 255)
-            : Math.round(sampleHalf(halfOceanNoise, gx, gy) * 255);
+            ? Math.round(sampleHalf(halfLandShade, gx, gy) * 255)
+            : Math.round(sampleHalf(halfOceanShade, gx, gy) * 255);
           const bChannel = isLand
             ? Math.round(sampleHalf(halfLandElev, gx, gy) * 255)
-            : Math.round(sampleBaseBilinear(shelfGrid, gx, gy) * 255);
+            : Math.round(sampleHalf(halfOceanElev, gx, gy) * 255);
 
           const p = gIdx * 4;
           geoBytes[p]     = landVal;
@@ -1265,24 +1475,23 @@
         // ---------------------------------------------------------------------
         // C. DEEP BATHYMETRIC OCEAN + WATER-ONLY RELOCATED SUN SHEEN
         // ---------------------------------------------------------------------
-        vec3 deepAbyss    = vec3(0.016, 0.038, 0.098);
-        vec3 oceanRidge   = vec3(0.044, 0.138, 0.270);
-        vec3 contSlope    = vec3(0.068, 0.232, 0.390);
-        vec3 shallowShelf = vec3(0.118, 0.375, 0.535);
+        // 5-stop physical bathymetric palette driven by true Euclidean depth & real ocean geology
+        vec3 deepTrench   = vec3(0.008, 0.020, 0.056); // Mariana / Puerto Rico / Peru-Chile trenches
+        vec3 abyssalPlain = vec3(0.018, 0.048, 0.122); // Deep ocean basins
+        vec3 oceanRidge   = vec3(0.042, 0.128, 0.258); // Mid-Atlantic Ridge & abyssal seamounts
+        vec3 contSlope    = vec3(0.064, 0.228, 0.388); // Continental slope drop-off
+        vec3 shallowShelf = vec3(0.112, 0.385, 0.555); // Grand Banks / North Sea / Sunda shallow shelves
 
-        // Deep-sea trenches, abyssal plains & mid-ocean ridges
-        float ridgeBand = smoothstep(0.12, 0.88, reliefOrSea);
-        vec3 oceanCol = mix(deepAbyss, oceanRidge, ridgeBand * 0.85);
+        vec3 oceanCol = mix(deepTrench, abyssalPlain, smoothstep(0.04, 0.22, bathyOrElev));
+        oceanCol = mix(oceanCol, oceanRidge,   smoothstep(0.24, 0.46, bathyOrElev));
+        oceanCol = mix(oceanCol, contSlope,    smoothstep(0.46, 0.72, bathyOrElev));
+        oceanCol = mix(oceanCol, shallowShelf, smoothstep(0.70, 0.94, bathyOrElev));
 
-        // Two-tier bathymetry: broad continental slope + bright turquoise coastal shelf
-        float slopeMask = smoothstep(0.04, 0.62, bathyOrElev);
-        float shelfMask = smoothstep(0.45, 0.96, bathyOrElev);
-        oceanCol = mix(oceanCol, contSlope, slopeMask * 0.72);
-        oceanCol = mix(oceanCol, shallowShelf, shelfMask * 0.78);
-
-        // Subtle bathymetric depth contour shimmer along the continental drop-off
-        float shelfDrop = smoothstep(0.28, 0.42, bathyOrElev) * (1.0 - smoothstep(0.42, 0.56, bathyOrElev));
-        oceanCol += vec3(0.03, 0.09, 0.14) * shelfDrop * 0.55;
+        // 3D directional seafloor hillshade sculpts ridges, trench walls & continental slopes
+        if (uReliefEnabled > 0.5) {
+          float seaHill = mix(0.70, 1.34, reliefOrSea);
+          oceanCol *= seaHill;
+        }
 
         // Ultra-crisp analytical lat/lon tactical graticule (never blurs on zoom)
         vec2 gridCoord = vUv * vec2(24.0, 12.0);
@@ -1407,262 +1616,81 @@
   }
 
   // ===========================================================================
-  // 6. DRIFTING CLOUD LAYER (100% HIDDEN UNTIL ZOOMED ≥80% OUT)
-  // ===========================================================================
-  function buildCloudLayer() {
-    const cw = 512;
-    const ch = 256;
-    const cCanvas = document.createElement('canvas');
-    cCanvas.width = cw;
-    cCanvas.height = ch;
-    const cCtx = cCanvas.getContext('2d');
-    const cImg = cCtx.createImageData(cw, ch);
-    const cData = cImg.data;
-
-    for (let y = 0; y < ch; y++) {
-      const latRad = (0.5 - (y + 0.5) / ch) * Math.PI;
-      const cosLat = Math.cos(latRad);
-      const sy = Math.sin(latRad);
-      const absLat = Math.abs(latRad);
-
-      const beltBias =
-        0.09 * Math.exp(-Math.pow(absLat / 0.24, 2)) +
-        0.12 * Math.exp(-Math.pow((absLat - 0.85) / 0.34, 2)) -
-        0.09 * Math.exp(-Math.pow((absLat - 0.42) / 0.18, 2));
-
-      for (let x = 0; x < cw; x++) {
-        const lonRad = ((x + 0.5) / cw) * Math.PI * 2 - Math.PI;
-        const sx = Math.cos(lonRad) * cosLat;
-        const sz = Math.sin(lonRad) * cosLat;
-
-        const wx = (fbm3D(sx * 2.5 + 1.3, sy * 2.5, sz * 2.5 - 2.1, 3) - 0.5) * 1.15;
-        const wz = (fbm3D(sx * 2.5 - 3.4, sy * 2.5 + 2.2, sz * 2.5 + 1.1, 3) - 0.5) * 1.15;
-        const n = fbm3D((sx + wx) * 4.2, (sy + wx * 0.35) * 5.0, (sz + wz) * 4.2, 4);
-
-        const density = n + beltBias - 0.55;
-        const alpha = density <= 0 ? 0 : Math.min(255, Math.round(Math.pow(Math.min(1, density / 0.36), 1.35) * 255));
-        const p = (y * cw + x) * 4;
-        cData[p] = 235;
-        cData[p + 1] = 244;
-        cData[p + 2] = 255;
-        cData[p + 3] = alpha;
-      }
-    }
-    cCtx.putImageData(cImg, 0, 0);
-
-    const cloudTex = new THREE.CanvasTexture(cCanvas);
-    cloudTex.minFilter = THREE.LinearFilter;
-    cloudTex.magFilter = THREE.LinearFilter;
-    cloudTex.generateMipmaps = false;
-    cloudTex.wrapS = THREE.RepeatWrapping;
-
-    const cloudGeo = new THREE.SphereGeometry(GLOBE_RADIUS * 1.015, 64, 48);
-    cloudMat = new THREE.MeshBasicMaterial({
-      map: cloudTex,
-      color: 0xdbeafe,
-      transparent: true,
-      opacity: 0.0,
-      depthWrite: false
-    });
-    cloudMesh = new THREE.Mesh(cloudGeo, cloudMat);
-    cloudMesh.visible = false;
-    cloudMesh.renderOrder = 2;
-    scene.add(cloudMesh);
-  }
-
-  // ===========================================================================
-  // 7. EDGE-ONLY ORBITAL ATMOSPHERE RIM & MULTI-SPECTRAL STARFIELD
-  // ===========================================================================
-  function buildEnhancedAtmosphereAndStars() {
-    for (let i = 0; i < scene.children.length; i++) {
-      const obj = scene.children[i];
-      if (obj.isPoints) {
-        classicStarsObj = obj;
-        obj.visible = false;
-      }
-    }
-
-    // Tight outer-edge Fresnel rim ONLY (zero haze over continents or borders!)
-    innerAtmosUniforms = {
-      uSunDir:   { value: new THREE.Vector3(0.75, 0.42, 0.50).normalize() },
-      uStrength: { value: 1.0 }
-    };
-    const innerGeo = new THREE.SphereGeometry(GLOBE_RADIUS * 1.003, 72, 48);
-    const innerMat = new THREE.ShaderMaterial({
-      uniforms: innerAtmosUniforms,
-      vertexShader: `
-        varying vec3 vWorldNormal;
-        varying vec3 vWorldPos;
-        void main() {
-          vec4 wp = modelMatrix * vec4(position, 1.0);
-          vWorldPos = wp.xyz;
-          vWorldNormal = normalize(mat3(modelMatrix) * normal);
-          gl_Position = projectionMatrix * viewMatrix * wp;
-        }
-      `,
-      fragmentShader: `
-        uniform vec3 uSunDir;
-        uniform float uStrength;
-        varying vec3 vWorldNormal;
-        varying vec3 vWorldPos;
-        void main() {
-          vec3 N = normalize(vWorldNormal);
-          vec3 V = normalize(cameraPosition - vWorldPos);
-          // High power (5.4) restricts glow strictly to the curved outer horizon rim
-          float fresnel = pow(1.0 - max(dot(N, V), 0.0), 5.4);
-          float sunFactor = smoothstep(-0.25, 0.85, dot(N, normalize(uSunDir)));
-          vec3 dayRim = vec3(0.32, 0.80, 1.00);
-          vec3 duskRim = vec3(0.08, 0.30, 0.72);
-          vec3 col = mix(duskRim, dayRim, sunFactor);
-          float alpha = min(0.62, fresnel * (0.34 + 0.48 * sunFactor) * uStrength);
-          gl_FragColor = vec4(col, alpha);
-        }
-      `,
-      blending: THREE.AdditiveBlending,
-      side: THREE.FrontSide,
-      transparent: true,
-      depthWrite: false
-    });
-    innerAtmosMesh = new THREE.Mesh(innerGeo, innerMat);
-    innerAtmosMesh.renderOrder = 3;
-    scene.add(innerAtmosMesh);
-
-    // Multi-spectral deep-space starfield with inclined Milky Way galactic band
-    const starCount = 2600;
-    const positions = new Float32Array(starCount * 3);
-    const colors = new Float32Array(starCount * 3);
-    const palette = [
-      [0.70, 0.85, 1.00],
-      [0.98, 0.99, 1.00],
-      [1.00, 0.94, 0.80],
-      [1.00, 0.82, 0.60],
-      [0.58, 0.78, 1.00]
-    ];
-
-    let s = 918273645;
-    function rand() {
-      s = (s * 1664525 + 1013904223) >>> 0;
-      return s / 4294967296;
-    }
-
-    for (let i = 0; i < starCount; i++) {
-      const r = 108 + rand() * 82;
-      const theta = rand() * Math.PI * 2;
-      let yNorm;
-      if (i < starCount * 0.38) {
-        const gSpread = (rand() + rand() + rand() - 1.5) * 0.22;
-        yNorm = Math.max(-0.98, Math.min(0.98, gSpread));
-      } else {
-        yNorm = 2 * rand() - 1;
-      }
-      const sinPhi = Math.sqrt(Math.max(0, 1 - yNorm * yNorm));
-      const px = r * sinPhi * Math.cos(theta);
-      const py = r * yNorm;
-      const pz = r * sinPhi * Math.sin(theta);
-
-      const tilt = 0.59;
-      const ry = py * Math.cos(tilt) - pz * Math.sin(tilt);
-      const rz = py * Math.sin(tilt) + pz * Math.cos(tilt);
-
-      positions[i * 3] = px;
-      positions[i * 3 + 1] = ry;
-      positions[i * 3 + 2] = rz;
-
-      const c = palette[Math.floor(rand() * palette.length)];
-      const bright = 0.42 + Math.pow(rand(), 1.6) * 0.58;
-      colors[i * 3] = c[0] * bright;
-      colors[i * 3 + 1] = c[1] * bright;
-      colors[i * 3 + 2] = c[2] * bright;
-    }
-
-    const starGeo = new THREE.BufferGeometry();
-    starGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    starGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    const starMat = new THREE.PointsMaterial({
-      size: 0.60,
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.90,
-      depthWrite: false
-    });
-    starFieldMesh = new THREE.Points(starGeo, starMat);
-    scene.add(starFieldMesh);
-  }
-
-  // ===========================================================================
-  // 8. MATERIAL UPGRADE & LIVE HD / CLASSIC SWITCHING
-  // ===========================================================================
-  const origRebuildMapTexture = typeof window.rebuildMapTexture === 'function'
-    ? window.rebuildMapTexture
-    : null;
-
-  function upgradeGlobeGeometryAndMaterial() {
-    const smoothGeo = new THREE.SphereGeometry(GLOBE_RADIUS, 96, 64);
-    const oldGeo = globeMesh.geometry;
-    globeMesh.geometry = smoothGeo;
-    if (oldGeo && typeof oldGeo.dispose === 'function') oldGeo.dispose();
-
-    globeClassicMat = globeMesh.material;
-    buildHDGlobeMaterial();
-    globeMesh.material = globeHDMat;
-  }
-
-  function applyVisualModeState() {
-    const hd = VISUAL_OPTS.hdEnabled;
-
-    if (hd) {
-      globeMesh.material = globeHDMat;
-      if (hdUniforms) {
-        hdUniforms.uReliefEnabled.value = VISUAL_OPTS.reliefEnabled ? 1.0 : 0.0;
-      }
-      if (state.phase !== 'loading') {
-        syncOwnerAndPaletteTextures(true);
-      }
-    } else {
-      state.oceanBuffer32.set(classicOceanBuffer32);
-      state.mapTexture.magFilter = THREE.NearestFilter;
-      state.mapTexture.needsUpdate = true;
-      globeMesh.material = globeClassicMat;
-      state.mapDirty = true;
-    }
-
-    if (innerAtmosMesh) innerAtmosMesh.visible = hd && VISUAL_OPTS.atmosphereEnabled;
-    if (cloudMesh && !hd) cloudMesh.visible = false;
-    if (starFieldMesh) starFieldMesh.visible = hd && VISUAL_OPTS.starsEnabled;
-    if (classicStarsObj) classicStarsObj.visible = !hd;
-
-    syncVisualToggleButtons();
-  }
-
-  function enhancedRebuildMapTexture() {
-    if (!VISUAL_OPTS.hdEnabled) {
-      if (origRebuildMapTexture) origRebuildMapTexture();
-      return;
-    }
-
-    if (!geoBaked && state.phase !== 'loading') {
-      bakeGeoTexture(vectorLandMask);
-      bakeVectorCoastlinesAsync();
-    }
-
-    syncOwnerAndPaletteTextures(false);
-    state.mapDirty = false;
-  }
-
-  // ===========================================================================
-  // 9. LIVE HD / CLASSIC TOGGLE BUTTONS (INJECTED AUTOMATICALLY)
+  // 9. LIVE HD / CLASSIC TOGGLE BUTTONS & COMPACT MOBILE DIPLOMACY STYLING
   // ===========================================================================
   let desktopGfxBtn = null;
   let mobileGfxBtn = null;
 
+  function injectCompactMobileStyles() {
+    if (document.getElementById('frontlines-visuals-ui-tweaks')) return;
+    const style = document.createElement('style');
+    style.id = 'frontlines-visuals-ui-tweaks';
+    style.textContent = `
+      /* Compact, unobtrusive Diplomacy card on mobile so the map & alliance arcs stay visible */
+      body.mobile-ui #diplomacyPanel {
+        left: auto !important;
+        right: 8px !important;
+        margin: 0 !important;
+        width: min(244px, calc(100vw - 16px)) !important;
+        max-height: 44vh !important;
+        padding: 7px 9px !important;
+        border-radius: 10px !important;
+      }
+      body.mobile-ui #diplomacyPanel .diplo-header {
+        margin-bottom: 4px !important;
+        padding-bottom: 4px !important;
+      }
+      body.mobile-ui #diplomacyPanel .diplo-title {
+        font-size: 11.5px !important;
+        gap: 5px !important;
+      }
+      body.mobile-ui #diplomacyPanel .diplo-close {
+        font-size: 12px !important;
+        padding: 1px 4px !important;
+      }
+      body.mobile-ui #diplomacyPanel .diplo-badges {
+        margin-bottom: 5px !important;
+        gap: 4px !important;
+      }
+      body.mobile-ui #diplomacyPanel .diplo-pill {
+        font-size: 8.5px !important;
+        padding: 1px 5px !important;
+      }
+      body.mobile-ui #diplomacyPanel .tt-row {
+        font-size: 10px !important;
+        margin-bottom: 2px !important;
+      }
+      body.mobile-ui #diplomacyPanel .diplo-actions {
+        gap: 4px !important;
+        margin-top: 6px !important;
+      }
+      body.mobile-ui #diplomacyPanel .diplo-btn {
+        padding: 5px 7px !important;
+        font-size: 10.5px !important;
+        border-radius: 7px !important;
+      }
+      body.mobile-ui #diplomacyPanel .build-cost {
+        font-size: 9px !important;
+        padding: 1px 4px !important;
+      }
+      body.mobile-ui #diplomacyPanel .diplo-allies-list {
+        margin-top: 5px !important;
+        padding-top: 5px !important;
+        font-size: 9.5px !important;
+        line-height: 1.3 !important;
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
   function syncVisualToggleButtons() {
     const hd = VISUAL_OPTS.hdEnabled;
     if (desktopGfxBtn) {
-      desktopGfxBtn.textContent = hd ? '✨ HD v7' : '✨ Classic';
+      desktopGfxBtn.textContent = hd ? '✨ HD v8' : '✨ Classic';
       desktopGfxBtn.classList.toggle('active', hd);
     }
     if (mobileGfxBtn) {
-      mobileGfxBtn.textContent = hd ? '✨ Graphics: HD v7' : '✨ Graphics: Classic';
+      mobileGfxBtn.textContent = hd ? '✨ Graphics: HD v8' : '✨ Graphics: Classic';
       mobileGfxBtn.classList.toggle('active', hd);
     }
   }
@@ -1801,13 +1829,14 @@
     upgradeGlobeGeometryAndMaterial();
     buildEnhancedAtmosphereAndStars();
     buildCloudLayer();
+    injectCompactMobileStyles();
     injectVisualToggleButtons();
 
     window.rebuildMapTexture = enhancedRebuildMapTexture;
     hookRenderLoop();
 
     window.FRONTLINES_VISUALS = {
-      version: 7,
+      version: 8,
       opts: VISUAL_OPTS,
       setHD(enabled) {
         VISUAL_OPTS.hdEnabled = !!enabled;
