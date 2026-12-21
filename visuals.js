@@ -263,8 +263,8 @@
   // 3. CRISP 2× (2880×1440) STATIC GEOGRAPHY TEXTURE (uGeoTex)
   //    R = Vector Coastline Land Mask (anti-aliased Natural Earth 50m)
   //    G = Smooth Directional Mountain Hillshade (land) / Seafloor Texture (water)
-  //    B = Smooth Continental Shelf Bathymetry (0 = abyss, 1 = shallow coast)
-  //    A = High-Altitude Alpine Peak Highlight (0..1)
+  //    B = Mountain Elevation (land) / Smooth Continental Shelf Bathymetry (water)
+  //    A = 255 (always opaque so no GPU/browser can ever premultiply lowlands away)
   // ===========================================================================
   function bakeGeoTexture(hiResLandMask) {
     try {
@@ -413,7 +413,7 @@
       }
 
       // 3. Build raw 2880×1440 RGBA DataTexture for uGeoTex
-      //    (Direct DataTexture avoids Canvas2D premultiplied alpha zeroing out lowlands!)
+      //    Alpha is always 255 so premultiplication can NEVER hide lowlands.
       const geoBytes = new Uint8Array(GEO_W * GEO_H * 4);
 
       for (let gy = 0; gy < GEO_H; gy++) {
@@ -435,21 +435,15 @@
           const gChannel = isLand
             ? Math.round(sampleHalf(halfShade, gx, gy) * 255)
             : Math.round(sampleHalf(halfOceanNoise, gx, gy) * 255);
-          const bChannel = Math.round(sampleBaseBilinear(shelfGrid, gx, gy) * 255);
-
-          let aChannel = 0;
-          if (isLand) {
-            const elev = sampleHalf(halfLandElev, gx, gy);
-            if (elev > 0.64) {
-              aChannel = Math.min(255, Math.round((elev - 0.64) * 700));
-            }
-          }
+          const bChannel = isLand
+            ? Math.round(sampleHalf(halfLandElev, gx, gy) * 255)
+            : Math.round(sampleBaseBilinear(shelfGrid, gx, gy) * 255);
 
           const p = gIdx * 4;
           geoBytes[p]     = landVal;
           geoBytes[p + 1] = gChannel;
           geoBytes[p + 2] = bChannel;
-          geoBytes[p + 3] = aChannel;
+          geoBytes[p + 3] = 255;
         }
       }
 
@@ -512,6 +506,10 @@
 
       // Render razor-sharp anti-aliased Natural Earth 50m polygons
       mCtx.fillStyle = '#ffffff';
+      mCtx.beginPath();
+      pathGen(countriesGeo);
+      mCtx.fill();
+
       // Also stamp smooth anti-aliased circles for microstates & tiny island nations
       // so every playable nation has a clean vector silhouette matching baseOwnerGrid
       if (typeof COUNTRY_DEFS !== 'undefined' && typeof lonLatToGrid === 'function') {
@@ -834,8 +832,8 @@
         vec4 geo = texture2D(uGeoTex, oUv);
         float landMaskRaw = geo.r;   // 2× anti-aliased Natural Earth 50m land mask
         float reliefOrSea = geo.g;   // Hillshade on land, seafloor relief on water
-        float bathyShelf  = geo.b;   // Smooth coastal bathymetry
-        float alpinePeak  = geo.a;   // High-altitude snow crest
+        float bathyOrElev = geo.b;   // Mountain elevation on land, coastal bathymetry on water
+        float alpinePeak  = smoothstep(0.64, 0.92, bathyOrElev) * smoothstep(0.90, 0.99, landMaskRaw);
 
         vec2 coord = oUv * GRID_SIZE_F - 0.5;
         vec2 base = floor(coord);
@@ -901,7 +899,7 @@
         vec3 shallowSea = vec3(0.062, 0.205, 0.315);
 
         vec3 oceanCol = mix(deepNavy, midOcean, reliefOrSea * 0.62);
-        oceanCol = mix(oceanCol, shallowSea, bathyShelf * 0.78);
+        oceanCol = mix(oceanCol, shallowSea, bathyOrElev * 0.78);
 
         // Ultra-crisp analytical lat/lon tactical graticule (never blurs on zoom)
         vec2 gridCoord = vUv * vec2(24.0, 12.0);
@@ -1280,11 +1278,11 @@
   function syncVisualToggleButtons() {
     const hd = VISUAL_OPTS.hdEnabled;
     if (desktopGfxBtn) {
-      desktopGfxBtn.textContent = hd ? '✨ HD' : '✨ Classic';
+      desktopGfxBtn.textContent = hd ? '✨ HD v5' : '✨ Classic';
       desktopGfxBtn.classList.toggle('active', hd);
     }
     if (mobileGfxBtn) {
-      mobileGfxBtn.textContent = hd ? '✨ Graphics: HD' : '✨ Graphics: Classic';
+      mobileGfxBtn.textContent = hd ? '✨ Graphics: HD v5' : '✨ Graphics: Classic';
       mobileGfxBtn.classList.toggle('active', hd);
     }
   }
@@ -1429,7 +1427,7 @@
     hookRenderLoop();
 
     window.FRONTLINES_VISUALS = {
-      version: 4,
+      version: 5,
       opts: VISUAL_OPTS,
       setHD(enabled) {
         VISUAL_OPTS.hdEnabled = !!enabled;
