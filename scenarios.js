@@ -1,12 +1,13 @@
 // =============================================================================
-// FRONTLINES: WORLD 3D — HISTORICAL START DATES ENGINE (scenarios.js v4)
+// FRONTLINES: WORLD 3D — HISTORICAL START DATES ENGINE (scenarios.js v5)
 // Adds 4 playable world eras at full 2880×1440 HD vector resolution with
 // Option B Vassals (major dominions & colonies as Vassals, small colonies merged):
 //   • 2026 — Modern World (Default, 196 countries)
 //   • 1960 — Peak Cold War (NATO vs. Warsaw Pact, intact USSR, East/West Germany)
 //   • 1942 — Height of WWII (Nov 1942 Peak Axis vs. Allies, Stalingrad, Vichy, Japan)
-//   • 1861 — Age of Steel & US Civil War (Exact 10m Union vs. Confederacy, fractured
-//            Germany, unified Italy + Papal States, Russian Alaska, Qing, Ottoman Egypt)
+//   • 1861 — Age of Steel & US Civil War (Exact 10m Union vs. Confederacy, 10 Canadian
+//            colonies, fractured Germany, unified Italy + Papal States, Russian Alaska,
+//            Qing & Taiping, Ottoman Egypt, British Empire in London)
 // =============================================================================
 
 (function initFrontlinesScenarios() {
@@ -309,7 +310,6 @@
         'Angola': 50,
         'Mozambique': 45
       },
-      // Canonical remaps from historical-basemaps NAME / SUBJECTO
       nameAliases: {
         'ussr': 'Soviet Union',
         'soviet union': 'Soviet Union',
@@ -320,7 +320,7 @@
         'west germany': 'West Germany',
         'german democratic republic': 'East Germany',
         'east germany': 'East Germany',
-        'people\'s republic of china': 'China',
+        "people's republic of china": 'China',
         'prc': 'China',
         'republic of china': 'Taiwan',
         'formosa': 'Taiwan',
@@ -336,7 +336,7 @@
         'north vietnam': 'North Vietnam',
         'republic of vietnam': 'South Vietnam',
         'south vietnam': 'South Vietnam',
-        'democratic people\'s republic of korea': 'North Korea',
+        "democratic people's republic of korea": 'North Korea',
         'republic of korea': 'South Korea',
         'burma': 'Myanmar',
         'ceylon': 'Sri Lanka',
@@ -363,7 +363,6 @@
         'south west africa': 'South Africa',
         'namibia': 'South Africa'
       },
-      // Option B Vassals: kept as distinct playable vassal nations under their colonial overlord
       vassals: [
         { vassal: 'Nigeria', overlord: 'United Kingdom' },
         { vassal: 'British East Africa', overlord: 'United Kingdom' },
@@ -374,7 +373,6 @@
         { vassal: 'Angola', overlord: 'Portugal' },
         { vassal: 'Mozambique', overlord: 'Portugal' }
       ],
-      // Small colonies not in the Option B vassal list merge directly into these overlords
       colonialMasters: {
         'united kingdom': 'United Kingdom',
         'great britain': 'United Kingdom',
@@ -623,7 +621,7 @@
         'mutawakkilite kingdom of yemen': 'Yemen',
         'aden': 'Aden',
         'aden protectorate': 'Aden',
-        'emirate of bin shal\'an': 'Saudi Arabia',
+        "emirate of bin shal'an": 'Saudi Arabia',
         'hejaz': 'Saudi Arabia',
         'nejd': 'Saudi Arabia',
         'persia': 'Iran',
@@ -674,7 +672,6 @@
         'ussr': 'Soviet Union',
         'soviet union': 'Soviet Union'
       },
-      // Exact Natural Earth 50m country stamps for crisp, sliver-free 1942 boundaries
       world50mStamps: [
         { target: 'Free France', isos: ['148', '140', '120', '178', '266', '768', '760', '422'] },
         { target: 'Belgium', isos: ['180', '646'] },
@@ -883,7 +880,7 @@
         'canada': 'North-Western Territory',
         'dominion of canada': 'North-Western Territory',
         'british north america': 'North-Western Territory',
-        'rupert\'s land': "Rupert's Land",
+        "rupert's land": "Rupert's Land",
         'india': 'British Raj',
         'british india': 'British Raj',
         'british raj': 'British Raj',
@@ -955,7 +952,6 @@
         'qing': 'Qing Dynasty',
         'china': 'Qing Dynasty'
       },
-      // Clean Natural Earth 50m bases for 1861 Europe, Canada & key global realms
       world50mStamps: [
         { target: 'British Empire', isos: ['826', '372', '470', '270', '694', '084', '328', '388', '044', '780'] },
         { target: 'North-Western Territory', isos: ['124'] },
@@ -1116,7 +1112,7 @@
     }
   ];
 
-  // November 1942 WWII Frontline Overlays (applied strictly via `onlyOver` or `exclude` masks!)
+  // November 1942 WWII Frontline Overlays (applied strictly via `onlyOver` or `exclude` masks)
   const OVERLAYS_1942 = [
     // 1. German-occupied Northern & Atlantic France (above the Demarcation Line; South + Africa stay Vichy)
     {
@@ -1188,7 +1184,7 @@
         [26.5, 44.15], [28.7, 43.75], [28.2, 43.15], [26.5, 43.55], [26.5, 44.15]
       ])
     },
-    // 8A. Japanese-occupied North China, Lower Yangtze & Wuhan bulge (leaves Zhejiang, Fujian, Jiangxi, Hunan & inland Guangdong free!)
+    // 8A. Japanese-occupied North China, Lower Yangtze & Wuhan bulge (leaves Zhejiang, Fujian, Jiangxi, Hunan & inland Guangdong free)
     {
       target: 'Empire of Japan',
       exclude: ['Manchukuo', 'Soviet Union', 'Mongolia', 'British Raj', 'Empire of Japan', 'Thailand', 'Bhutan', 'Nepal'],
@@ -1415,7 +1411,7 @@
         [10.7, 54.45], [13.85, 54.45], [13.7, 53.25], [10.6, 53.35], [10.7, 54.45]
       ])
     },
-    // 10. Kingdom of Hanover (NW Germany — preserves Prussian Rhineland-Westphalia to the SW!)
+    // 10. Kingdom of Hanover (NW Germany — preserves Prussian Rhineland-Westphalia to the SW)
     {
       target: 'Kingdom of Hanover',
       onlyOver: ['Kingdom of Prussia'],
@@ -1529,7 +1525,7 @@
         [67.5, 43.6], [79.0, 43.2], [77.5, 39.2], [68.8, 39.4], [67.5, 43.6]
       ])
     },
-    // Taiping Heavenly Kingdom (1851–1864 peak around Nanjing & Lower Yangtze!)
+    // Taiping Heavenly Kingdom (1851–1864 peak around Nanjing & Lower Yangtze)
     {
       target: 'Taiping Heavenly Kingdom',
       onlyOver: ['Qing Dynasty'],
@@ -1585,7 +1581,7 @@
   ];
 
   // ===========================================================================
-  // 4. FETCHING, RASTERIZATION & COASTLINE-SNAPPING ENGINE (2880×1440 HD!)
+  // 4. FETCHING, RASTERIZATION & COASTLINE-SNAPPING ENGINE (2880×1440 HD)
   // ===========================================================================
   async function fetchCachedJson(key, urls) {
     if (GEOJSON_CACHE.has(key)) return GEOJSON_CACHE.get(key);
@@ -1698,6 +1694,10 @@
             grid[row + x] = idVal;
           }
         }
+      }
+    }
+  }
+
   function resolveNationColor(name, idx, meta) {
     if (meta && meta.colorOverrides && meta.colorOverrides[name]) {
       const hex = meta.colorOverrides[name];
@@ -1752,7 +1752,7 @@
       return null;
     }
 
-    // 1. Direct alias match on NAME (covers Option B Vassals & renamed historical powers first!)
+    // 1. Direct alias match on NAME (covers Option B Vassals & renamed historical powers first)
     if (lowerName && meta.nameAliases && meta.nameAliases[lowerName]) {
       return meta.nameAliases[lowerName];
     }
@@ -1864,7 +1864,6 @@
     priorityNames.forEach(n => getOrCreateId(n));
 
     // Step 1: Rasterize base historical GeoJSON at 2880×1440
-    // Sort features slightly so larger base regions draw before smaller enclaves/vassals
     const rawVec = new Uint8Array(GEO_SIZE);
     rawVec.fill(255);
 
@@ -1876,7 +1875,24 @@
       const feat = features[i];
       if (!feat || !feat.geometry) continue;
       const resolved = resolveFeatureNationName(feat.properties, meta);
-    // Step 1B: Stamp exact Natural Earth 50m polygons (cached!) in declared order for clean borders
+      if (!resolved) continue;
+      if (vassalNameSet.has(resolved)) {
+        deferredVassals.push({ feat, name: resolved });
+        continue;
+      }
+      const id = getOrCreateId(resolved);
+      if (id < 0) continue;
+      rasterizeRings2x(collectFeatureRings(feat), id, rawVec, null, null);
+    }
+
+    for (let i = 0; i < deferredVassals.length; i++) {
+      const item = deferredVassals[i];
+      const id = getOrCreateId(item.name);
+      if (id < 0) continue;
+      rasterizeRings2x(collectFeatureRings(item.feat), id, rawVec, null, null);
+    }
+
+    // Step 1B: Stamp exact Natural Earth 50m polygons (cached) in declared order for clean borders
     if (meta.world50mStamps && meta.world50mStamps.length > 0) {
       try {
         const world50mFeats = await fetchWorld50mFeatures();
@@ -1970,7 +1986,7 @@
           else if (fips === '02') targetId = rusId;
           else if (fips === '15') targetId = hawId;
           if (targetId >= 0) {
-            rasterizeRings2x(collectFeatureRings(st), targetId, rawVec, null);
+            rasterizeRings2x(collectFeatureRings(st), targetId, rawVec, null, null);
           }
         }
       } else {
@@ -1979,9 +1995,11 @@
           const tId = getOrCreateId(ov.target);
           const onlySet = new Set(ov.onlyOver.map(n => nameToId.get(n)).filter(v => v !== undefined));
           if (tId >= 0 && onlySet.size > 0) {
-            rasterizeRings2x(collectFeatureRings(ov.feature), tId, rawVec, onlySet);
+            rasterizeRings2x(collectFeatureRings(ov.feature), tId, rawVec, onlySet, null);
           }
         }
+      }
+
       // B. 1861 Canadian Colonies, Fractured Europe & Global Historical Realms
       applyOverlayList(OVERLAYS_1861_CANADA);
       applyOverlayList(OVERLAYS_1861_EUROPE);
@@ -2020,7 +2038,6 @@
     }
 
     // Step 4: Fast multi-source BFS on 1440×720 so EVERY 50m coastline fringe & small island gets a real owner
-    // (First across land + narrow 4px straits, then jumping wider ocean gaps so remote islands aren't dead)
     const bfsQueue = new Int32Array(GRID_SIZE);
     const bfsDist = new Int16Array(GRID_SIZE);
     bfsDist.fill(-1);
@@ -2169,7 +2186,6 @@
         const factor = scenarioId === '1861' ? 0.55 : (scenarioId === '1942' ? 0.72 : 0.82);
         powerMap[n] = Math.max(14, Math.round(snapshot2026.powerWeights[n] * factor));
       } else {
-        // Estimate power from territory size for historical states not in 2026 list
         const c = cellCounts[oldToNew.indexOf(i)] || 60;
         powerMap[n] = Math.max(16, Math.min(140, Math.round(16 + Math.sqrt(c) * 1.4)));
       }
@@ -2195,7 +2211,6 @@
   function capture2026Snapshot() {
     if (snapshot2026) return;
 
-    // Build fast capital lookup table from the 196 real 2026 nations
     COUNTRY_DEFS.forEach(def => {
       const info = { canonicalName: def.name, capital: def.capital, coords: def.coords };
       capital2026ByName.set(def.name.toLowerCase(), info);
@@ -2204,7 +2219,6 @@
       }
     });
 
-    // Save exact 1440×720 Natural Earth 50m land & Antarctica ice mask
     landMask1440 = new Uint8Array(GRID_SIZE);
     for (let i = 0; i < GRID_SIZE; i++) {
       const v = state.baseOwnerGrid[i];
@@ -2225,25 +2239,21 @@
   }
 
   function applyScenarioDataToGlobals(scen) {
-    // 1. Replace COUNTRY_DEFS contents in-place
     COUNTRY_DEFS.length = 0;
     for (let i = 0; i < scen.defs.length; i++) {
       COUNTRY_DEFS.push(scen.defs[i]);
     }
 
-    // 2. Replace ALLIANCE_BLOCS_2026 contents in-place
     ALLIANCE_BLOCS_2026.length = 0;
     for (let i = 0; i < scen.blocs.length; i++) {
       ALLIANCE_BLOCS_2026.push(scen.blocs[i]);
     }
 
-    // 3. Replace POWER_WEIGHT_2026 properties in-place
     for (const k of Object.keys(POWER_WEIGHT_2026)) delete POWER_WEIGHT_2026[k];
     for (const [k, v] of Object.entries(scen.powerWeights)) {
       POWER_WEIGHT_2026[k] = v;
     }
 
-    // 4. Copy 1440×720 simulation base grid
     state.baseOwnerGrid.set(scen.simGrid);
     currentScenarioId = scen.id;
   }
@@ -2275,7 +2285,6 @@
       overlordGroups.get(ovEmp.id).push(vEmp.id);
     }
 
-    // Bind sibling vassals and bloc allies together so colonial vassals never fight each other
     for (const group of overlordGroups.values()) {
       for (let i = 0; i < group.length; i++) {
         for (let j = i + 1; j < group.length; j++) {
@@ -2284,7 +2293,6 @@
       }
     }
 
-    // Ensure every vassal is allied with its overlord's full bloc
     for (const emp of state.empires) {
       if (!emp.alive || emp.overlordId < 0) continue;
       const ov = state.empires[emp.overlordId];
@@ -2356,7 +2364,6 @@
 
       applyScenarioDataToGlobals(scen);
 
-      // Default historical eras to Blocs & Vassals (unless caller explicitly wants current mode)
       if (!options.preserveDiploMode && meta.defaultDiplo) {
         state.diplomacyMode = meta.defaultDiplo;
         document.querySelectorAll('[data-diplo-mode]').forEach(b => {
@@ -2364,7 +2371,6 @@
         });
       }
 
-      // Feed 2880×1440 HD vector borders directly into visuals.js
       if (window.FRONTLINES_VISUALS) {
         if (scenarioId === '2026') {
           window.FRONTLINES_VISUALS.restore2026VectorOwner();
@@ -2375,7 +2381,6 @@
 
       if (!options.skipInitCampaign) {
         window.initNewCampaign();
-        // Aim globe toward the era's center of action (e.g. North Atlantic/US+Europe for 1861)
         if (meta.cam) {
           const w = state.viewW || window.innerWidth;
           const h = state.viewH || window.innerHeight;
@@ -2468,7 +2473,6 @@
         silent: true
       });
       if (!switched) return false;
-      // Prime fresh empire array for the restored scenario before loadSavedCampaign populates stats
       if (origInitNewCampaign) origInitNewCampaign();
     }
     const loaded = origLoadSavedCampaign ? origLoadSavedCampaign() : false;
@@ -2596,7 +2600,7 @@
     rebindStaticButtons();
 
     window.FRONTLINES_SCENARIOS = {
-      version: 4,
+      version: 5,
       getCurrentId() { return currentScenarioId; },
       list() { return Object.keys(SCENARIO_META); },
       switchTo: switchScenario
