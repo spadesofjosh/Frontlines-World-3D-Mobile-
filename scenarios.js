@@ -1,5 +1,5 @@
 // =============================================================================
-// FRONTLINES: WORLD 3D — HISTORICAL START DATES ENGINE (scenarios.js v2)
+// FRONTLINES: WORLD 3D — HISTORICAL START DATES ENGINE (scenarios.js v4)
 // Adds 4 playable world eras at full 2880×1440 HD vector resolution with
 // Option B Vassals (major dominions & colonies as Vassals, small colonies merged):
 //   • 2026 — Modern World (Default, 196 countries)
@@ -53,7 +53,7 @@
     'Yugoslavia': '#6575c7',
     'Czechoslovakia': '#3bb3a7',
     'United Arab Republic': '#d9aa4e',
-    'British Raj': '#e08632',
+    'British Raj': '#e66c85',
     'British East Africa': '#d6607d',
     'Rhodesia & Nyasaland': '#c95070',
     'French Algeria': '#4c86e8',
@@ -64,36 +64,76 @@
     'Free France': '#2d6be6',
     'Empire of Japan': '#facc15',
     'Manchukuo': '#d9a441',
-    'Republic of China': '#e3a634',
+    'Republic of China': '#28a86b',
     'Kingdom of Italy': '#4ba347',
     'Slovakia': '#4d9c98',
     'Croatia': '#d65aa8',
+    'Dominion of Canada': '#e34949',
     'Newfoundland & Labrador': '#e86b88',
+    'Greenland': '#70c4e8',
+    'Muscat & Oman': '#c45e78',
+    'Trucial States': '#d46b88',
+    'Mandatory Palestine': '#cf5c78',
+    'Transjordan': '#d97288',
+    'Aden': '#cc5572',
     'Confederate States': '#9ba6b8',
     'United States': '#2b82eb',
-    'British Empire': '#d93b63',
+    'British Empire': '#e6456c',
     'British North America': '#e05353',
-    'Cape Colony': '#c76ea4',
-    'Kingdom of Prussia': '#5d6b7a',
-    'Austrian Empire': '#e0d6a8',
-    'Kingdom of Bavaria': '#5ca9e6',
-    'Kingdom of Hanover': '#c74859',
-    'Kingdom of Saxony': '#52a866',
+    'Canada West': '#e85d75',
+    'Canada East': '#d64b68',
+    'Nova Scotia': '#ed748a',
+    'New Brunswick': '#db5670',
+    'Prince Edward Island': '#f2859a',
+    'Newfoundland': '#cc4966',
+    'British Columbia': '#e05e78',
+    'Vancouver Island': '#f07d94',
+    "Rupert's Land": '#c9425e',
+    'North-Western Territory': '#b83b56',
+    'Cape Colony': '#e05c7a',
+    'Orange Free State': '#e68c3a',
+    'Transvaal': '#52a362',
+    'Kingdom of Prussia': '#3f557a',
+    'Austrian Empire': '#a33572',
+    'Kingdom of Bavaria': '#46b4e6',
+    'Kingdom of Hanover': '#c9a86a',
+    'Kingdom of Saxony': '#3da846',
+    'Mecklenburg': '#7c52b5',
+    'Hesse': '#a88452',
+    'Kingdom of Baden': '#cc3b3b',
+    'Kingdom of Württemberg': '#9e4438',
+    'Sweden-Norway': '#2c3e8c',
+    'Grand Duchy of Finland': '#e3cc54',
+    'United Principalities': '#f2be22',
+    'Principality of Serbia': '#2b3d7a',
+    'Kingdom of Greece': '#6482e0',
+    'Beylik of Tunis': '#d49a5a',
     'Papal States': '#f5e27a',
-    'French Empire': '#3b78e7',
+    'French Empire': '#4868d4',
     'Russian Empire': '#2f8c4d',
-    'Ottoman Empire': '#95b878',
-    'Khedivate of Egypt': '#dbb258',
-    'Qing Dynasty': '#e6b835',
-    'Tokugawa Shogunate': '#f09c84',
+    'Ottoman Empire': '#4a9452',
+    'Khedivate of Egypt': '#8cb346',
+    'Emirate of Nejd': '#1d7a36',
+    'Emirate of Jabal Shammar': '#b88b35',
+    'Khanate of Khiva': '#56a89c',
+    'Emirate of Bukhara': '#9c52b5',
+    'Khanate of Kokand': '#429e68',
+    'Qing Dynasty': '#76bd42',
+    'Taiping Heavenly Kingdom': '#9e3bd4',
+    'Joseon': '#8c3b3b',
+    'Konbaung Burma': '#a86942',
+    'Dai Nam': '#c94e5a',
+    'Tokugawa Shogunate': '#c4b86a',
     'Dutch East Indies': '#e68c3a',
-    'Spanish Empire': '#f2cd5e',
+    'Spanish Empire': '#d4a61e',
     'Spanish Philippines': '#d9b54e',
     'Kingdom of Hawaii': '#4db8b0',
-    'Empire of Brazil': '#4ea146',
-    'Persia': '#48a87c',
+    'Empire of Brazil': '#3c9e47',
+    'Persia': '#f2b84b',
     'Siam': '#7d68c4',
     'Abyssinia': '#7a9e52',
+    'Merina Kingdom': '#c988a4',
+    'Sokoto Caliphate': '#369955',
     'South Vietnam': '#579be3',
     'North Vietnam': '#d9483b'
   };
@@ -118,22 +158,60 @@
     'Manchukuo': ['Hsinking', 125.32, 43.88],
     'Republic of China': ['Chongqing', 106.55, 29.56],
     'Kingdom of Italy': ['Rome', 12.50, 41.90],
+    'Dominion of Canada': ['Ottawa', -75.70, 45.42],
     'Newfoundland & Labrador': ["St. John's", -52.71, 47.56],
+    'Greenland': ['Nuuk', -51.72, 64.18],
+    'Muscat & Oman': ['Muscat', 58.41, 23.59],
+    'Trucial States': ['Abu Dhabi', 54.37, 24.45],
+    'Mandatory Palestine': ['Jerusalem', 35.21, 31.78],
+    'Transjordan': ['Amman', 35.93, 31.95],
+    'Aden': ['Aden', 45.03, 12.79],
     'Confederate States': ['Richmond', -77.43, 37.54],
     'British Empire': ['London', -0.13, 51.51],
     'British North America': ['Ottawa', -75.70, 45.42],
+    'Canada West': ['Toronto', -79.38, 43.65],
+    'Canada East': ['Quebec City', -71.21, 46.81],
+    'Nova Scotia': ['Halifax', -63.57, 44.65],
+    'New Brunswick': ['Fredericton', -66.64, 45.96],
+    'Prince Edward Island': ['Charlottetown', -63.13, 46.24],
+    'Newfoundland': ["St. John's", -52.71, 47.56],
+    'British Columbia': ['New Westminster', -122.91, 49.21],
+    'Vancouver Island': ['Victoria', -123.37, 48.43],
+    "Rupert's Land": ['Fort Garry', -97.14, 49.90],
+    'North-Western Territory': ['Fort Simpson', -121.35, 61.86],
     'Cape Colony': ['Cape Town', 18.42, -33.92],
+    'Orange Free State': ['Bloemfontein', 26.21, -29.12],
+    'Transvaal': ['Pretoria', 28.19, -25.75],
     'Kingdom of Prussia': ['Berlin', 13.40, 52.52],
     'Austrian Empire': ['Vienna', 16.37, 48.21],
     'Kingdom of Bavaria': ['Munich', 11.58, 48.14],
     'Kingdom of Hanover': ['Hanover', 9.74, 52.37],
     'Kingdom of Saxony': ['Dresden', 13.74, 51.05],
+    'Mecklenburg': ['Schwerin', 11.41, 53.63],
+    'Hesse': ['Kassel', 9.49, 51.31],
+    'Kingdom of Baden': ['Karlsruhe', 8.40, 49.01],
+    'Kingdom of Württemberg': ['Stuttgart', 9.18, 48.78],
+    'Sweden-Norway': ['Stockholm', 18.07, 59.33],
+    'Grand Duchy of Finland': ['Helsinki', 24.94, 60.17],
+    'United Principalities': ['Bucharest', 26.10, 44.43],
+    'Principality of Serbia': ['Belgrade', 20.46, 44.82],
+    'Kingdom of Greece': ['Athens', 23.73, 37.98],
+    'Beylik of Tunis': ['Tunis', 10.18, 36.81],
     'Papal States': ['Rome', 12.48, 41.90],
     'French Empire': ['Paris', 2.35, 48.86],
     'Russian Empire': ['Saint Petersburg', 30.34, 59.93],
     'Ottoman Empire': ['Constantinople', 28.98, 41.01],
     'Khedivate of Egypt': ['Cairo', 31.24, 30.04],
+    'Emirate of Nejd': ['Riyadh', 46.68, 24.71],
+    'Emirate of Jabal Shammar': ["Ha'il", 41.69, 27.52],
+    'Khanate of Khiva': ['Khiva', 60.36, 41.38],
+    'Emirate of Bukhara': ['Bukhara', 64.42, 39.77],
+    'Khanate of Kokand': ['Kokand', 70.94, 40.53],
     'Qing Dynasty': ['Peking', 116.41, 39.90],
+    'Taiping Heavenly Kingdom': ['Tianjing (Nanjing)', 118.80, 32.06],
+    'Joseon': ['Hanseong', 126.98, 37.57],
+    'Konbaung Burma': ['Mandalay', 96.08, 21.97],
+    'Dai Nam': ['Huế', 107.59, 16.46],
     'Tokugawa Shogunate': ['Edo', 139.69, 35.69],
     'Dutch East Indies': ['Batavia', 106.85, -6.21],
     'Spanish Empire': ['Madrid', -3.70, 40.42],
@@ -143,6 +221,8 @@
     'Persia': ['Tehran', 51.39, 35.69],
     'Siam': ['Bangkok', 100.50, 13.76],
     'Abyssinia': ['Gondar', 37.47, 12.60],
+    'Merina Kingdom': ['Antananarivo', 47.51, -18.88],
+    'Sokoto Caliphate': ['Sokoto', 5.24, 13.06],
     'North Vietnam': ['Hanoi', 105.85, 21.03],
     'South Vietnam': ['Saigon', 106.70, 10.78]
   };
@@ -366,6 +446,9 @@
       defaultDiplo: 'alliances',
       cam: { lon: 0.30, lat: 0.62 },
       geojsonFile: 'world_1938.geojson',
+      colorOverrides: {
+        'South Africa': '#ea7b28'
+      },
       powerOverrides: {
         'German Reich': 690,
         'United States': 720,
@@ -373,10 +456,12 @@
         'United Kingdom': 310,
         'Empire of Japan': 430,
         'Kingdom of Italy': 210,
-        'Republic of China': 260,
+        'Republic of China': 275,
         'British Raj': 240,
-        'Canada': 140,
+        'Dominion of Canada': 140,
         'Newfoundland & Labrador': 42,
+        'Greenland': 22,
+        'Iceland': 24,
         'Australia': 120,
         'Vichy France': 145,
         'Romania': 115,
@@ -400,7 +485,15 @@
         'Croatia': 55,
         'Greece': 55,
         'Montenegro': 25,
-        'Bhutan': 22
+        'Bhutan': 22,
+        'Muscat & Oman': 26,
+        'Trucial States': 24,
+        'Qatar': 18,
+        'Kuwait': 22,
+        'Mandatory Palestine': 28,
+        'Transjordan': 26,
+        'Yemen': 26,
+        'Aden': 24
       },
       capitalOverrides: {
         'Belgium': ['Léopoldville', 15.27, -4.44]
@@ -421,9 +514,13 @@
         'lithuania': 'German Reich',
         'czechoslovakia': 'German Reich',
         'yugoslavia': 'German Reich',
+        'canada': 'Dominion of Canada',
+        'dominion of canada': 'Dominion of Canada',
         'dominion of newfoundland': 'Newfoundland & Labrador',
         'newfoundland': 'Newfoundland & Labrador',
         'newfoundland and labrador': 'Newfoundland & Labrador',
+        'greenland': 'Greenland',
+        'iceland': 'Iceland',
         'ussr': 'Soviet Union',
         'soviet union': 'Soviet Union',
         'union of soviet socialist republics': 'Soviet Union',
@@ -432,6 +529,12 @@
         'united kingdom': 'United Kingdom',
         'great britain': 'United Kingdom',
         'british empire': 'United Kingdom',
+        'ceylon': 'United Kingdom',
+        'british ceylon': 'United Kingdom',
+        'sri lanka': 'United Kingdom',
+        'iraq': 'United Kingdom',
+        'kingdom of iraq': 'United Kingdom',
+        'mesopotamia': 'United Kingdom',
         'india': 'British Raj',
         'british india': 'British Raj',
         'british raj': 'British Raj',
@@ -469,7 +572,19 @@
         'manchuria': 'Manchukuo',
         'china': 'Republic of China',
         'republic of china': 'Republic of China',
+        'nationalist china': 'Republic of China',
+        'chinese republic': 'Republic of China',
+        'kuomintang': 'Republic of China',
+        'kmt': 'Republic of China',
+        'communist china': 'Republic of China',
+        'chinese soviet republic': 'Republic of China',
+        'sichuan': 'Republic of China',
+        'yunnan': 'Republic of China',
+        'guangxi': 'Republic of China',
+        'ma clique': 'Republic of China',
+        'shanxi': 'Republic of China',
         'siam': 'Thailand',
+        'thailand': 'Thailand',
         'france': 'Vichy France',
         'algeria': 'Vichy France',
         'french algeria': 'Vichy France',
@@ -491,15 +606,31 @@
         'abyssinia': 'United Kingdom',
         'italian east africa': 'United Kingdom',
         'bhutan': 'Bhutan',
+        'oman': 'Muscat & Oman',
+        'muscat and oman': 'Muscat & Oman',
+        'muscat & oman': 'Muscat & Oman',
+        'trucial states': 'Trucial States',
+        'trucial oman': 'Trucial States',
+        'united arab emirates': 'Trucial States',
+        'bahrain': 'Trucial States',
+        'qatar': 'Qatar',
+        'kuwait': 'Kuwait',
+        'palestine': 'Mandatory Palestine',
+        'mandatory palestine': 'Mandatory Palestine',
+        'transjordan': 'Transjordan',
+        'jordan': 'Transjordan',
+        'yemen': 'Yemen',
+        'mutawakkilite kingdom of yemen': 'Yemen',
+        'aden': 'Aden',
+        'aden protectorate': 'Aden',
         'emirate of bin shal\'an': 'Saudi Arabia',
         'hejaz': 'Saudi Arabia',
         'nejd': 'Saudi Arabia',
         'persia': 'Iran',
-        'iceland': 'United States',
-        'greenland': 'United States'
+        'iran': 'Iran'
       },
       vassals: [
-        { vassal: 'Canada', overlord: 'United Kingdom' },
+        { vassal: 'Dominion of Canada', overlord: 'United Kingdom' },
         { vassal: 'Newfoundland & Labrador', overlord: 'United Kingdom' },
         { vassal: 'British Raj', overlord: 'United Kingdom' },
         { vassal: 'Bhutan', overlord: 'United Kingdom' },
@@ -507,12 +638,23 @@
         { vassal: 'New Zealand', overlord: 'United Kingdom' },
         { vassal: 'South Africa', overlord: 'United Kingdom' },
         { vassal: 'Egypt', overlord: 'United Kingdom' },
+        { vassal: 'Muscat & Oman', overlord: 'United Kingdom' },
+        { vassal: 'Trucial States', overlord: 'United Kingdom' },
+        { vassal: 'Qatar', overlord: 'United Kingdom' },
+        { vassal: 'Kuwait', overlord: 'United Kingdom' },
+        { vassal: 'Mandatory Palestine', overlord: 'United Kingdom' },
+        { vassal: 'Transjordan', overlord: 'United Kingdom' },
+        { vassal: 'Yemen', overlord: 'United Kingdom' },
+        { vassal: 'Aden', overlord: 'United Kingdom' },
+        { vassal: 'Greenland', overlord: 'United States' },
+        { vassal: 'Iceland', overlord: 'United States' },
         { vassal: 'Vichy France', overlord: 'German Reich' },
         { vassal: 'Slovakia', overlord: 'German Reich' },
         { vassal: 'Croatia', overlord: 'German Reich' },
         { vassal: 'Greece', overlord: 'Kingdom of Italy' },
         { vassal: 'Montenegro', overlord: 'Kingdom of Italy' },
-        { vassal: 'Manchukuo', overlord: 'Empire of Japan' }
+        { vassal: 'Manchukuo', overlord: 'Empire of Japan' },
+        { vassal: 'Thailand', overlord: 'Empire of Japan' }
       ],
       colonialMasters: {
         'united kingdom': 'United Kingdom',
@@ -528,20 +670,31 @@
         'spain': 'Spain',
         'united states': 'United States',
         'united states of america': 'United States',
-        'denmark': 'United States',
+        'denmark': 'Greenland',
         'ussr': 'Soviet Union',
         'soviet union': 'Soviet Union'
       },
-      // Exact Natural Earth 50m country stamps for crisp, historically accurate 1942 boundaries
+      // Exact Natural Earth 50m country stamps for crisp, sliver-free 1942 boundaries
       world50mStamps: [
         { target: 'Free France', isos: ['148', '140', '120', '178', '266', '768', '760', '422'] },
         { target: 'Belgium', isos: ['180', '646'] },
         { target: 'Vichy France', isos: ['262'] },
-        { target: 'United Kingdom', isos: ['454', '108', '231', '232', '706', '368', '414', '634', '048', '784', '512', '887', '400', '376', '275'], names: ['somaliland'] },
+        { target: 'United Kingdom', isos: ['454', '108', '231', '232', '706', '368', '144'], names: ['somaliland'] },
+        { target: 'Iran', isos: ['364'] },
+        { target: 'Kuwait', isos: ['414'] },
+        { target: 'Qatar', isos: ['634'] },
+        { target: 'Trucial States', isos: ['784', '048'] },
+        { target: 'Muscat & Oman', isos: ['512'] },
+        { target: 'Mandatory Palestine', isos: ['376', '275'] },
+        { target: 'Transjordan', isos: ['400'] },
+        { target: 'Yemen', isos: ['887'] },
         { target: 'Saudi Arabia', isos: ['682'] },
         { target: 'Turkey', isos: ['792'] },
         { target: 'Bhutan', isos: ['064'] },
+        { target: 'Greenland', names: ['greenland'] },
+        { target: 'Iceland', isos: ['352'] },
         { target: 'Empire of Japan', isos: ['704', '418', '116', '104', '458', '096', '702', '608', '360', '626', '158', '410', '408'], names: ['brunei', 'brunei darussalam'] },
+        { target: 'Thailand', isos: ['764'] },
         { target: 'Greece', isos: ['300'] },
         { target: 'Montenegro', isos: ['499'] },
         { target: 'Kingdom of Italy', isos: ['008'] },
@@ -568,8 +721,10 @@
           rgb: [43, 130, 246],
           members: [
             'United States', 'United Kingdom', 'Soviet Union', 'Republic of China',
-            'Free France', 'Belgium', 'Canada', 'Newfoundland & Labrador', 'British Raj',
-            'Bhutan', 'Australia', 'New Zealand', 'South Africa', 'Egypt',
+            'Free France', 'Belgium', 'Dominion of Canada', 'Newfoundland & Labrador',
+            'Greenland', 'Iceland', 'British Raj', 'Bhutan', 'Australia', 'New Zealand',
+            'South Africa', 'Egypt', 'Muscat & Oman', 'Trucial States', 'Qatar',
+            'Kuwait', 'Mandatory Palestine', 'Transjordan', 'Yemen', 'Aden',
             'Brazil', 'Mexico', 'Mongolia'
           ]
         }
@@ -580,19 +735,28 @@
       year: '1861',
       shortLabel: '1861',
       title: '1861 Civil War & Empires',
-      subtitleBlocs: '1861 • US Civil War, Fractured Germany, Qing & Empires',
+      subtitleBlocs: '1861 • US Civil War, Fractured Germany, Canadian Colonies & Empires',
       subtitleFfa: '1861 • Age of Steel Free-For-All',
       blocsBtnLabel: '1861 Powers & Vassals',
       defaultDiplo: 'alliances',
-      cam: { lon: -0.65, lat: 0.62 },
+      cam: { lon: -0.25, lat: 0.68 },
       geojsonFile: 'world_1878.geojson',
+      colorOverrides: {
+        'British Empire': '#e6456c',
+        'Denmark': '#38d9e8',
+        'Portugal': '#2e7d32',
+        'Belgium': '#e066c4',
+        'Switzerland': '#c9a9e0',
+        'Morocco': '#4e8a52'
+      },
       powerOverrides: {
-        'British Empire': 480,
-        'French Empire': 370,
+        'British Empire': 490,
+        'French Empire': 375,
         'Russian Empire': 420,
-        'Qing Dynasty': 410,
-        'United States': 360,
-        'Confederate States': 210,
+        'Qing Dynasty': 380,
+        'Taiping Heavenly Kingdom': 175,
+        'United States': 365,
+        'Confederate States': 215,
         'Austrian Empire': 285,
         'Kingdom of Prussia': 275,
         'Ottoman Empire': 245,
@@ -604,36 +768,75 @@
         'Khedivate of Egypt': 130,
         'Netherlands': 115,
         'Dutch East Indies': 110,
-        'British North America': 110,
+        'Canada West': 65,
+        'Canada East': 60,
+        "Rupert's Land": 45,
+        'North-Western Territory': 34,
+        'Nova Scotia': 36,
+        'New Brunswick': 32,
+        'Prince Edward Island': 22,
+        'Newfoundland': 34,
+        'British Columbia': 32,
+        'Vancouver Island': 24,
         'Kingdom of Bavaria': 85,
         'Kingdom of Hanover': 70,
         'Kingdom of Saxony': 65,
+        'Kingdom of Württemberg': 52,
+        'Kingdom of Baden': 48,
+        'Hesse': 46,
+        'Mecklenburg': 38,
+        'Sweden-Norway': 105,
+        'Grand Duchy of Finland': 55,
+        'United Principalities': 65,
+        'Principality of Serbia': 48,
+        'Kingdom of Greece': 52,
+        'Beylik of Tunis': 44,
         'Papal States': 50,
+        'Denmark': 82,
         'Mexico': 105,
         'Persia': 95,
-        'Sweden': 90,
-        'Denmark': 75,
+        'Emirate of Nejd': 44,
+        'Emirate of Jabal Shammar': 38,
+        'Khanate of Khiva': 38,
+        'Emirate of Bukhara': 46,
+        'Khanate of Kokand': 42,
+        'Joseon': 78,
+        'Konbaung Burma': 58,
+        'Dai Nam': 64,
         'Portugal': 85,
         'Belgium': 85,
         'Australia': 85,
         'Cape Colony': 65,
+        'Orange Free State': 34,
+        'Transvaal': 38,
         'Argentina': 75,
         'Siam': 75,
         'Abyssinia': 70,
+        'Merina Kingdom': 46,
+        'Sokoto Caliphate': 62,
         'Cuba': 55,
         'Spanish Philippines': 60,
         'Kingdom of Hawaii': 24
       },
       nameAliases: {
         'united kingdom': 'British Empire',
+        'united kingdom of great britain and ireland': 'British Empire',
         'great britain': 'British Empire',
+        'great britain and ireland': 'British Empire',
+        'britain': 'British Empire',
+        'uk': 'British Empire',
         'british empire': 'British Empire',
+        'ireland': 'British Empire',
         'france': 'French Empire',
         'french empire': 'French Empire',
         'second french empire': 'French Empire',
         'french third republic': 'French Empire',
+        'french algeria': 'French Algeria',
+        'algeria': 'French Algeria',
         'russia': 'Russian Empire',
         'russian empire': 'Russian Empire',
+        'finland': 'Grand Duchy of Finland',
+        'grand duchy of finland': 'Grand Duchy of Finland',
         'austria-hungary': 'Austrian Empire',
         'austrian empire': 'Austrian Empire',
         'austria': 'Austrian Empire',
@@ -645,6 +848,13 @@
         'kingdom of italy': 'Kingdom of Italy',
         'ottoman empire': 'Ottoman Empire',
         'turkey': 'Ottoman Empire',
+        'romania': 'United Principalities',
+        'wallachia': 'United Principalities',
+        'moldavia': 'United Principalities',
+        'serbia': 'Principality of Serbia',
+        'greece': 'Kingdom of Greece',
+        'tunisia': 'Beylik of Tunis',
+        'tunis': 'Beylik of Tunis',
         'egypt': 'Khedivate of Egypt',
         'khedivate of egypt': 'Khedivate of Egypt',
         'sudan': 'Khedivate of Egypt',
@@ -653,6 +863,13 @@
         'qing empire': 'Qing Dynasty',
         'china': 'Qing Dynasty',
         'chinese empire': 'Qing Dynasty',
+        'korea': 'Joseon',
+        'joseon': 'Joseon',
+        'burma': 'Konbaung Burma',
+        'myanmar': 'Konbaung Burma',
+        'vietnam': 'Dai Nam',
+        'annam': 'Dai Nam',
+        'dai nam': 'Dai Nam',
         'japan': 'Tokugawa Shogunate',
         'empire of japan': 'Tokugawa Shogunate',
         'tokugawa shogunate': 'Tokugawa Shogunate',
@@ -663,13 +880,14 @@
         'united states': 'United States',
         'united states of america': 'United States',
         'usa': 'United States',
-        'canada': 'British North America',
-        'dominion of canada': 'British North America',
-        'british north america': 'British North America',
-        'rupert\'s land': 'British North America',
+        'canada': 'North-Western Territory',
+        'dominion of canada': 'North-Western Territory',
+        'british north america': 'North-Western Territory',
+        'rupert\'s land': "Rupert's Land",
         'india': 'British Raj',
         'british india': 'British Raj',
         'british raj': 'British Raj',
+        'ceylon': 'British Raj',
         'south africa': 'Cape Colony',
         'cape colony': 'Cape Colony',
         'dutch east indies': 'Dutch East Indies',
@@ -683,22 +901,45 @@
         'siam': 'Siam',
         'ethiopia': 'Abyssinia',
         'abyssinia': 'Abyssinia',
-        'sweden-norway': 'Sweden',
-        'norway': 'Sweden'
+        'madagascar': 'Merina Kingdom',
+        'merina kingdom': 'Merina Kingdom',
+        'sweden-norway': 'Sweden-Norway',
+        'sweden': 'Sweden-Norway',
+        'norway': 'Sweden-Norway',
+        'oman': 'Muscat & Oman',
+        'muscat and oman': 'Muscat & Oman',
+        'iceland': 'Denmark',
+        'greenland': 'Denmark'
       },
       vassals: [
-        { vassal: 'British North America', overlord: 'British Empire' },
+        { vassal: 'Canada West', overlord: 'British Empire' },
+        { vassal: 'Canada East', overlord: 'British Empire' },
+        { vassal: 'Nova Scotia', overlord: 'British Empire' },
+        { vassal: 'New Brunswick', overlord: 'British Empire' },
+        { vassal: 'Prince Edward Island', overlord: 'British Empire' },
+        { vassal: 'Newfoundland', overlord: 'British Empire' },
+        { vassal: 'British Columbia', overlord: 'British Empire' },
+        { vassal: 'Vancouver Island', overlord: 'British Empire' },
+        { vassal: "Rupert's Land", overlord: 'British Empire' },
+        { vassal: 'North-Western Territory', overlord: 'British Empire' },
         { vassal: 'British Raj', overlord: 'British Empire' },
         { vassal: 'Australia', overlord: 'British Empire' },
         { vassal: 'New Zealand', overlord: 'British Empire' },
         { vassal: 'Cape Colony', overlord: 'British Empire' },
+        { vassal: 'Aden', overlord: 'British Empire' },
+        { vassal: 'Grand Duchy of Finland', overlord: 'Russian Empire' },
+        { vassal: 'French Algeria', overlord: 'French Empire' },
         { vassal: 'Khedivate of Egypt', overlord: 'Ottoman Empire' },
+        { vassal: 'United Principalities', overlord: 'Ottoman Empire' },
+        { vassal: 'Principality of Serbia', overlord: 'Ottoman Empire' },
+        { vassal: 'Beylik of Tunis', overlord: 'Ottoman Empire' },
         { vassal: 'Dutch East Indies', overlord: 'Netherlands' },
         { vassal: 'Cuba', overlord: 'Spanish Empire' },
         { vassal: 'Spanish Philippines', overlord: 'Spanish Empire' }
       ],
       colonialMasters: {
         'united kingdom': 'British Empire',
+        'united kingdom of great britain and ireland': 'British Empire',
         'great britain': 'British Empire',
         'british empire': 'British Empire',
         'france': 'French Empire',
@@ -714,6 +955,52 @@
         'qing': 'Qing Dynasty',
         'china': 'Qing Dynasty'
       },
+      // Clean Natural Earth 50m bases for 1861 Europe, Canada & key global realms
+      world50mStamps: [
+        { target: 'British Empire', isos: ['826', '372', '470', '270', '694', '084', '328', '388', '044', '780'] },
+        { target: 'North-Western Territory', isos: ['124'] },
+        { target: 'Spanish Empire', isos: ['724'] },
+        { target: 'Cuba', isos: ['192'] },
+        { target: 'Spanish Philippines', isos: ['608'] },
+        { target: 'Portugal', isos: ['620'] },
+        { target: 'French Empire', isos: ['250'] },
+        { target: 'Belgium', isos: ['056'] },
+        { target: 'Netherlands', isos: ['528'] },
+        { target: 'Dutch East Indies', isos: ['360'] },
+        { target: 'Luxembourg', isos: ['442'] },
+        { target: 'Switzerland', isos: ['756'] },
+        { target: 'Denmark', isos: ['208', '352'], names: ['greenland'] },
+        { target: 'Sweden-Norway', isos: ['752', '578'] },
+        { target: 'Russian Empire', isos: ['643', '804', '112', '440', '428', '233', '498', '268', '051', '031', '398', '616'] },
+        { target: 'Grand Duchy of Finland', isos: ['246'] },
+        { target: 'Kingdom of Prussia', isos: ['276'] },
+        { target: 'Austrian Empire', isos: ['040', '203', '703', '348', '705', '191'] },
+        { target: 'Kingdom of Italy', isos: ['380'] },
+        { target: 'Ottoman Empire', isos: ['792', '100', '807', '008', '070', '300', '196', '760', '422', '368', '400', '376', '275', '434'] },
+        { target: 'United Principalities', isos: ['642'] },
+        { target: 'Principality of Serbia', isos: ['688'] },
+        { target: 'Montenegro', isos: ['499'] },
+        { target: 'Beylik of Tunis', isos: ['788'] },
+        { target: 'Khedivate of Egypt', isos: ['818', '729', '728'] },
+        { target: 'Morocco', isos: ['504'] },
+        { target: 'Emirate of Nejd', isos: ['682'] },
+        { target: 'Muscat & Oman', isos: ['512'] },
+        { target: 'Yemen', isos: ['887'] },
+        { target: 'Persia', isos: ['364'] },
+        { target: 'Afghanistan', isos: ['004'] },
+        { target: 'Emirate of Bukhara', isos: ['860', '795', '762', '417'] },
+        { target: 'British Raj', isos: ['356', '586', '050', '144'] },
+        { target: 'Konbaung Burma', isos: ['104'] },
+        { target: 'Siam', isos: ['764', '418', '116'] },
+        { target: 'Dai Nam', isos: ['704'] },
+        { target: 'Qing Dynasty', isos: ['156', '496', '158'] },
+        { target: 'Joseon', isos: ['410', '408'] },
+        { target: 'Tokugawa Shogunate', isos: ['392'] },
+        { target: 'Australia', isos: ['036'] },
+        { target: 'New Zealand', isos: ['554'] },
+        { target: 'Abyssinia', isos: ['231'] },
+        { target: 'Merina Kingdom', isos: ['450'] }
+      ],
       blocs: [
         {
           id: 0,
@@ -735,41 +1022,58 @@
           id: 2,
           name: 'British Empire',
           short: 'BRITISH',
-          color: '#d93b63',
-          rgb: [217, 59, 99],
-          members: ['British Empire', 'British North America', 'British Raj', 'Australia', 'New Zealand', 'Cape Colony']
+          color: '#e6456c',
+          rgb: [230, 69, 108],
+          members: [
+            'British Empire', 'Canada West', 'Canada East', 'Nova Scotia',
+            'New Brunswick', 'Prince Edward Island', 'Newfoundland',
+            'British Columbia', 'Vancouver Island', "Rupert's Land",
+            'North-Western Territory', 'British Raj', 'Australia',
+            'New Zealand', 'Cape Colony', 'Aden'
+          ]
         },
         {
           id: 3,
           name: 'Austrian German League',
           short: 'AUSTRIA',
-          color: '#e0d6a8',
-          rgb: [224, 214, 168],
-          members: ['Austrian Empire', 'Kingdom of Bavaria', 'Kingdom of Hanover', 'Kingdom of Saxony']
+          color: '#a33572',
+          rgb: [163, 53, 114],
+          members: [
+            'Austrian Empire', 'Kingdom of Bavaria', 'Kingdom of Hanover',
+            'Kingdom of Saxony', 'Kingdom of Württemberg', 'Kingdom of Baden', 'Hesse'
+          ]
         },
         {
           id: 4,
           name: 'Prussian-Italian Pact',
           short: 'PRUSSIA',
-          color: '#5d6b7a',
-          rgb: [93, 107, 122],
-          members: ['Kingdom of Prussia', 'Kingdom of Italy']
+          color: '#3f557a',
+          rgb: [63, 85, 122],
+          members: ['Kingdom of Prussia', 'Mecklenburg', 'Kingdom of Italy']
         },
         {
           id: 5,
           name: 'French Empire',
           short: 'FRANCE',
-          color: '#3b78e7',
-          rgb: [59, 120, 231],
-          members: ['French Empire', 'Papal States']
+          color: '#4868d4',
+          rgb: [72, 104, 212],
+          members: ['French Empire', 'French Algeria', 'Papal States']
         },
         {
           id: 6,
           name: 'Ottoman Realm',
           short: 'OTTOMAN',
-          color: '#95b878',
-          rgb: [149, 184, 120],
-          members: ['Ottoman Empire', 'Khedivate of Egypt']
+          color: '#4a9452',
+          rgb: [74, 148, 82],
+          members: ['Ottoman Empire', 'Khedivate of Egypt', 'United Principalities', 'Principality of Serbia', 'Beylik of Tunis']
+        },
+        {
+          id: 7,
+          name: 'Russian Empire',
+          short: 'RUSSIA',
+          color: '#2f8c4d',
+          rgb: [47, 140, 77],
+          members: ['Russian Empire', 'Grand Duchy of Finland']
         }
       ]
     }
@@ -790,6 +1094,16 @@
     }
     return feat;
   }
+
+  // Exact 1927 Privy Council Newfoundland & Labrador boundary (flat 52°N line + Torngat watershed)
+  const LABRADOR_NFLD_POLY = polyFeat([
+    [-64.62, 60.45], [-64.85, 59.40], [-64.55, 58.60], [-64.20, 57.85],
+    [-63.95, 57.15], [-64.55, 56.35], [-65.40, 55.60], [-66.35, 55.15],
+    [-67.25, 54.90], [-67.40, 54.10], [-67.85, 53.55], [-67.50, 52.85],
+    [-66.75, 52.25], [-66.10, 52.00], [-57.11, 52.00], [-57.11, 51.40],
+    [-59.55, 49.00], [-59.60, 47.45], [-56.50, 46.35], [-52.00, 46.35],
+    [-52.00, 55.00], [-60.50, 60.60], [-64.62, 60.45]
+  ]);
 
   // 1960 Cold War Overlays (17th Parallel split of Vietnam)
   const OVERLAYS_1960 = [
@@ -874,18 +1188,49 @@
         [26.5, 44.15], [28.7, 43.75], [28.2, 43.15], [26.5, 43.55], [26.5, 44.15]
       ])
     },
-    // 8. Japanese-occupied Eastern & Coastal China + Hainan (covers all Chinese factions/warlords)
+    // 8A. Japanese-occupied North China, Lower Yangtze & Wuhan bulge (leaves Zhejiang, Fujian, Jiangxi, Hunan & inland Guangdong free!)
     {
       target: 'Empire of Japan',
       exclude: ['Manchukuo', 'Soviet Union', 'Mongolia', 'British Raj', 'Empire of Japan', 'Thailand', 'Bhutan', 'Nepal'],
       feature: polyFeat([
-        [109.5, 41.8], [122.8, 42.5], [123.5, 29.0], [120.5, 22.0], [112.0, 17.8],
-        [108.0, 18.0], [108.2, 22.2], [111.5, 23.0], [114.2, 23.8], [115.6, 26.2],
-        [116.5, 28.8], [113.5, 29.2], [112.2, 31.4], [113.2, 34.4], [111.4, 35.6],
-        [110.8, 38.5], [109.5, 41.8]
+        [109.8, 41.6], [122.8, 42.3], [123.5, 30.2], [121.0, 29.8], [119.5, 30.2],
+        [118.2, 30.1], [116.8, 29.4], [115.6, 28.9], [113.8, 29.6], [112.1, 29.6],
+        [111.4, 30.8], [113.0, 32.0], [114.2, 33.4], [113.6, 34.7], [111.0, 35.1],
+        [110.5, 37.5], [110.2, 39.8], [109.8, 41.6]
       ])
     },
-    // 9. Japanese-occupied Northern New Guinea & Solomons
+    // 8B. Japanese coastal pockets in South China (Canton/Guangzhou, Shantou/Xiamen & Hainan Island)
+    {
+      target: 'Empire of Japan',
+      exclude: ['Manchukuo', 'Soviet Union', 'Mongolia', 'British Raj', 'Empire of Japan', 'Thailand', 'Bhutan', 'Nepal'],
+      feature: polyFeat([
+        [112.5, 23.4], [114.6, 23.4], [114.6, 21.8], [112.5, 21.8], [112.5, 23.4]
+      ])
+    },
+    {
+      target: 'Empire of Japan',
+      exclude: ['Manchukuo', 'Soviet Union', 'Mongolia', 'British Raj', 'Empire of Japan', 'Thailand', 'Bhutan', 'Nepal'],
+      feature: polyFeat([
+        [116.2, 24.6], [118.5, 24.6], [118.5, 23.0], [116.2, 23.0], [116.2, 24.6]
+      ])
+    },
+    {
+      target: 'Empire of Japan',
+      exclude: ['Manchukuo', 'Soviet Union', 'Mongolia', 'British Raj', 'Empire of Japan', 'Thailand', 'Bhutan', 'Nepal'],
+      feature: polyFeat([
+        [108.4, 20.3], [111.4, 20.3], [111.4, 17.9], [108.4, 17.9], [108.4, 20.3]
+      ])
+    },
+    // 9. Aden Protectorate (UK Vassal carved from South/East Yemen)
+    {
+      target: 'Aden',
+      onlyOver: ['Yemen'],
+      feature: polyFeat([
+        [43.4, 12.6], [44.8, 13.7], [46.0, 14.5], [47.2, 16.0], [53.2, 19.0],
+        [54.2, 16.0], [49.0, 13.5], [44.5, 12.2], [43.4, 12.6]
+      ])
+    },
+    // 10. Japanese-occupied Northern New Guinea & Solomons
     {
       target: 'Empire of Japan',
       onlyOver: ['Australia', 'United Kingdom'],
@@ -894,56 +1239,228 @@
         [146.0, -6.8], [140.8, -5.2], [140.8, -1.0]
       ])
     },
-    // 10. Dominion of Newfoundland & Labrador (UK Vassal)
+    // 11. Dominion of Newfoundland & Labrador (UK Vassal with exact 1927 border)
     {
       target: 'Newfoundland & Labrador',
-      onlyOver: ['Canada', 'United Kingdom'],
-      feature: polyFeat([
-        [-64.6, 60.4], [-51.5, 60.4], [-51.5, 46.3], [-59.6, 46.3], [-59.6, 49.5],
-        [-57.1, 51.4], [-57.1, 52.0], [-66.5, 52.0], [-67.1, 53.0], [-66.8, 54.8],
-        [-64.2, 55.2], [-63.8, 57.8], [-64.6, 60.4]
-      ])
+      onlyOver: ['Dominion of Canada', 'United Kingdom'],
+      feature: LABRADOR_NFLD_POLY
     }
   ];
 
-  // 1861 European Adjustments (applied over 1878 base + 1815 Germany)
+  // 1861 Canadian Colonies (all 10 historical colonies, applied strictly over Canada)
+  const CANADA_1861_TARGETS = [
+    'North-Western Territory', "Rupert's Land", 'British Columbia', 'Vancouver Island',
+    'Canada West', 'Canada East', 'New Brunswick', 'Nova Scotia', 'Prince Edward Island', 'Newfoundland'
+  ];
+  const OVERLAYS_1861_CANADA = [
+    // 1. Rupert's Land (Hudson Bay watershed: Manitoba, Saskatchewan, S. Alberta, N. Ontario & N. Quebec)
+    {
+      target: "Rupert's Land",
+      onlyOver: CANADA_1861_TARGETS,
+      feature: polyFeat([
+        [-115.2, 49.0], [-115.8, 52.8], [-112.0, 55.2], [-107.0, 57.5], [-102.0, 61.5],
+        [-94.0, 64.5], [-77.5, 63.0], [-65.0, 60.6], [-64.5, 55.0], [-66.5, 51.8],
+        [-73.0, 49.5], [-79.2, 48.2], [-85.5, 49.0], [-90.5, 48.5], [-95.2, 49.0], [-115.2, 49.0]
+      ])
+    },
+    // 2. British Columbia (Mainland colony west of the Rocky Mountains)
+    {
+      target: 'British Columbia',
+      onlyOver: CANADA_1861_TARGETS,
+      feature: polyFeat([
+        [-139.0, 60.0], [-120.0, 60.0], [-120.0, 54.0], [-114.05, 49.0],
+        [-123.5, 49.0], [-131.5, 52.0], [-139.0, 60.0]
+      ])
+    },
+    // 3. Vancouver Island (Separate colony until 1866)
+    {
+      target: 'Vancouver Island',
+      onlyOver: CANADA_1861_TARGETS,
+      feature: polyFeat([
+        [-128.8, 51.0], [-125.4, 50.6], [-123.1, 48.9], [-123.1, 48.1],
+        [-126.2, 48.6], [-128.8, 50.4], [-128.8, 51.0]
+      ])
+    },
+    // 4. Canada West (Formerly Upper Canada / Southern & Central Ontario)
+    {
+      target: 'Canada West',
+      onlyOver: CANADA_1861_TARGETS,
+      feature: polyFeat([
+        [-95.2, 49.0], [-90.5, 48.5], [-85.5, 49.0], [-79.2, 48.2],
+        [-79.0, 46.3], [-76.0, 45.5], [-74.35, 45.0], [-76.0, 43.4],
+        [-83.5, 41.6], [-85.5, 46.5], [-95.2, 49.0]
+      ])
+    },
+    // 5. Canada East (Formerly Lower Canada / Southern Quebec & Gaspé)
+    {
+      target: 'Canada East',
+      onlyOver: CANADA_1861_TARGETS,
+      feature: polyFeat([
+        [-79.2, 48.2], [-73.0, 49.5], [-66.5, 51.8], [-57.1, 52.0], [-57.1, 50.8],
+        [-61.5, 49.0], [-64.0, 48.5], [-66.4, 48.05], [-68.95, 47.4], [-71.0, 45.0],
+        [-74.35, 45.0], [-76.0, 45.5], [-79.0, 46.3], [-79.2, 48.2]
+      ])
+    },
+    // 6. New Brunswick
+    {
+      target: 'New Brunswick',
+      onlyOver: CANADA_1861_TARGETS,
+      feature: polyFeat([
+        [-69.05, 47.5], [-66.4, 48.05], [-64.4, 47.9], [-63.75, 46.2],
+        [-64.25, 45.85], [-67.1, 44.8], [-67.8, 45.8], [-69.05, 47.5]
+      ])
+    },
+    // 7. Nova Scotia (Peninsula & Cape Breton Island)
+    {
+      target: 'Nova Scotia',
+      onlyOver: CANADA_1861_TARGETS,
+      feature: polyFeat([
+        [-64.25, 45.85], [-61.4, 46.05], [-60.4, 47.2], [-59.5, 45.8],
+        [-63.5, 44.0], [-66.6, 43.3], [-66.3, 45.2], [-64.25, 45.85]
+      ])
+    },
+    // 8. Prince Edward Island
+    {
+      target: 'Prince Edward Island',
+      onlyOver: CANADA_1861_TARGETS,
+      feature: polyFeat([
+        [-64.55, 47.15], [-61.9, 46.55], [-62.2, 45.92], [-64.55, 46.25], [-64.55, 47.15]
+      ])
+    },
+    // 9. Newfoundland (Separate colony with Labrador)
+    {
+      target: 'Newfoundland',
+      onlyOver: CANADA_1861_TARGETS,
+      feature: LABRADOR_NFLD_POLY
+    }
+  ];
+
+  // 1861 Europe: Exact Fractured Germany, Austrian Empire, Italy + Papal States, Balkans & Nordic Realms
   const OVERLAYS_1861_EUROPE = [
-    // Alsace-Lorraine belongs to the Second French Empire in 1861 (until 1871)
+    // 1. Prussian East/West Prussia, Pomerania, Posen & Silesia (reclaimed from Congress Poland)
+    {
+      target: 'Kingdom of Prussia',
+      onlyOver: ['Russian Empire'],
+      feature: polyFeat([
+        [13.8, 54.6], [19.4, 54.7], [21.6, 55.9], [22.9, 54.4], [21.3, 53.3],
+        [18.8, 53.1], [17.6, 52.0], [18.5, 51.0], [19.1, 50.2], [16.5, 50.0],
+        [14.0, 51.0], [13.8, 54.6]
+      ])
+    },
+    // 2. Austrian Galicia & Bukovina (from Southern Poland & Western Ukraine)
+    {
+      target: 'Austrian Empire',
+      onlyOver: ['Russian Empire'],
+      feature: polyFeat([
+        [18.8, 50.2], [20.6, 50.4], [22.8, 50.6], [25.2, 50.2], [26.3, 48.6],
+        [25.6, 47.5], [22.5, 48.0], [18.8, 49.4], [18.8, 50.2]
+      ])
+    },
+    // 3. Austrian Transylvania & Banat (from Northern/Western Romania)
+    {
+      target: 'Austrian Empire',
+      onlyOver: ['United Principalities', 'Principality of Serbia'],
+      feature: polyFeat([
+        [20.2, 46.8], [23.8, 48.1], [26.1, 47.6], [26.35, 45.65],
+        [24.3, 45.45], [22.3, 44.75], [20.2, 44.8], [20.2, 46.8]
+      ])
+    },
+    // 4. Ottoman Dobruja (Black Sea strip south of Danube delta)
+    {
+      target: 'Ottoman Empire',
+      onlyOver: ['United Principalities'],
+      feature: polyFeat([
+        [27.7, 45.3], [29.8, 45.3], [29.2, 43.7], [27.3, 43.9], [27.7, 45.3]
+      ])
+    },
+    // 5. Ottoman Kosovo & Southern Serbia (Serbia in 1861 only extended down to ~43.3°N)
+    {
+      target: 'Ottoman Empire',
+      onlyOver: ['Principality of Serbia'],
+      feature: polyFeat([
+        [19.5, 43.45], [22.9, 43.45], [22.9, 41.7], [19.5, 41.7], [19.5, 43.45]
+      ])
+    },
+    // 6. Kingdom of Greece (Southern Greece, Peloponnese, Attica & Cyclades — Thessaly/Epirus/Crete stay Ottoman)
+    {
+      target: 'Kingdom of Greece',
+      onlyOver: ['Ottoman Empire'],
+      feature: polyFeat([
+        [20.5, 39.15], [24.6, 39.15], [26.3, 37.8], [26.0, 36.2],
+        [21.0, 36.2], [20.5, 39.15]
+      ])
+    },
+    // 7. Alsace-Lorraine in the Second French Empire (until 1871)
     {
       target: 'French Empire',
-      onlyOver: ['Kingdom of Prussia', 'Kingdom of Bavaria'],
+      onlyOver: ['Kingdom of Prussia'],
       feature: polyFeat([
         [5.8, 49.55], [7.6, 49.15], [8.25, 48.95], [7.65, 47.45],
         [6.8, 47.45], [5.8, 48.5], [5.8, 49.55]
       ])
     },
-    // Schleswig-Holstein belongs to Denmark in 1861 (until 1864)
+    // 8. Schleswig-Holstein in Denmark (until 1864)
     {
       target: 'Denmark',
-      onlyOver: ['Kingdom of Prussia', 'Kingdom of Hanover'],
-      feature: polyFeat([
-        [8.2, 55.4], [11.3, 55.4], [11.3, 53.55], [8.6, 53.85], [8.2, 55.4]
-      ])
-    },
-    // Kingdom of Bavaria (Southern Germany)
-    {
-      target: 'Kingdom of Bavaria',
       onlyOver: ['Kingdom of Prussia'],
       feature: polyFeat([
-        [9.0, 50.45], [12.15, 50.32], [13.85, 48.75], [13.0, 47.35],
-        [9.5, 47.45], [9.85, 48.85], [9.0, 49.85], [9.0, 50.45]
+        [8.1, 55.4], [11.35, 55.4], [11.2, 53.55], [8.55, 53.85], [8.1, 55.4]
       ])
     },
-    // Kingdom of Hanover (Northwestern Germany)
+    // 9. Mecklenburg (Baltic duchies north of Brandenburg)
+    {
+      target: 'Mecklenburg',
+      onlyOver: ['Kingdom of Prussia'],
+      feature: polyFeat([
+        [10.7, 54.45], [13.85, 54.45], [13.7, 53.25], [10.6, 53.35], [10.7, 54.45]
+      ])
+    },
+    // 10. Kingdom of Hanover (NW Germany — preserves Prussian Rhineland-Westphalia to the SW!)
     {
       target: 'Kingdom of Hanover',
       onlyOver: ['Kingdom of Prussia'],
       feature: polyFeat([
-        [6.7, 53.85], [10.6, 53.45], [11.4, 52.85], [10.75, 51.35],
-        [9.2, 51.45], [7.2, 52.2], [6.7, 53.85]
+        [6.7, 53.9], [10.65, 53.7], [11.35, 52.85], [10.65, 51.65],
+        [9.4, 51.6], [8.1, 52.25], [7.2, 52.25], [6.7, 53.9]
       ])
     },
-    // Kingdom of Saxony (Eastern Germany)
+    // 11. Hesse (Electorate & Grand Duchy of Hesse — Central-West Germany)
+    {
+      target: 'Hesse',
+      onlyOver: ['Kingdom of Prussia'],
+      feature: polyFeat([
+        [8.15, 51.65], [10.2, 51.55], [10.2, 50.05], [8.9, 49.6],
+        [7.95, 50.0], [8.15, 51.65]
+      ])
+    },
+    // 12. Kingdom of Baden (SW Germany along the Rhine)
+    {
+      target: 'Kingdom of Baden',
+      onlyOver: ['Kingdom of Prussia'],
+      feature: polyFeat([
+        [7.45, 49.6], [8.9, 49.6], [8.65, 48.6], [9.25, 47.65],
+        [7.45, 47.55], [7.45, 49.6]
+      ])
+    },
+    // 13. Kingdom of Württemberg (between Baden and Bavaria)
+    {
+      target: 'Kingdom of Württemberg',
+      onlyOver: ['Kingdom of Prussia'],
+      feature: polyFeat([
+        [8.65, 49.6], [10.25, 49.55], [10.1, 47.65], [9.25, 47.65],
+        [8.65, 48.6], [8.65, 49.6]
+      ])
+    },
+    // 14. Kingdom of Bavaria (SE Germany)
+    {
+      target: 'Kingdom of Bavaria',
+      onlyOver: ['Kingdom of Prussia'],
+      feature: polyFeat([
+        [9.0, 50.55], [12.15, 50.32], [13.95, 48.75], [13.1, 47.3],
+        [10.05, 47.4], [10.15, 49.55], [9.0, 49.85], [9.0, 50.55]
+      ])
+    },
+    // 15. Kingdom of Saxony (Eastern Germany)
     {
       target: 'Kingdom of Saxony',
       onlyOver: ['Kingdom of Prussia'],
@@ -951,7 +1468,7 @@
         [11.9, 51.55], [15.05, 51.52], [14.8, 50.8], [12.15, 50.25], [11.9, 51.55]
       ])
     },
-    // Venetia still held by the Austrian Empire in 1861 (until 1866)
+    // 16. Austrian Venetia (held by Austrian Empire until 1866)
     {
       target: 'Austrian Empire',
       onlyOver: ['Kingdom of Italy'],
@@ -960,12 +1477,88 @@
         [10.85, 45.0], [10.65, 46.75]
       ])
     },
-    // Papal States (Rome & Lazio, protected by France until 1870)
+    // 17. Papal States (Rome & Lazio, protected by France until 1870)
     {
       target: 'Papal States',
       onlyOver: ['Kingdom of Italy'],
       feature: polyFeat([
         [11.45, 42.75], [13.2, 42.65], [13.45, 41.3], [11.8, 41.75], [11.45, 42.75]
+      ])
+    }
+  ];
+
+  // 1861 Global Historical Overlays (Arabia, Central Asia, Taiping China, French Algeria, Boer Republics)
+  const OVERLAYS_1861_WORLD = [
+    // Ottoman Hejaz (Red Sea coast of Arabia including Mecca & Medina)
+    {
+      target: 'Ottoman Empire',
+      onlyOver: ['Emirate of Nejd', 'Yemen'],
+      feature: polyFeat([
+        [34.5, 29.5], [38.2, 29.5], [40.8, 24.5], [42.2, 18.5], [43.5, 14.5],
+        [40.0, 14.5], [34.5, 27.5], [34.5, 29.5]
+      ])
+    },
+    // Emirate of Jabal Shammar (Northern/Central Arabia — Ha'il)
+    {
+      target: 'Emirate of Jabal Shammar',
+      onlyOver: ['Emirate of Nejd'],
+      feature: polyFeat([
+        [37.2, 31.6], [44.8, 29.8], [45.0, 26.2], [40.0, 25.8], [37.2, 28.5], [37.2, 31.6]
+      ])
+    },
+    // British Aden (South Yemen protectorate)
+    {
+      target: 'Aden',
+      onlyOver: ['Yemen'],
+      feature: polyFeat([
+        [43.4, 12.6], [45.8, 13.6], [47.2, 14.8], [47.2, 12.2], [43.4, 12.6]
+      ])
+    },
+    // Central Asian Khanates (independent in 1861 before Russian conquest)
+    {
+      target: 'Khanate of Khiva',
+      onlyOver: ['Emirate of Bukhara', 'Russian Empire'],
+      feature: polyFeat([
+        [52.5, 44.5], [62.2, 44.5], [62.2, 39.2], [53.0, 38.0], [52.5, 44.5]
+      ])
+    },
+    {
+      target: 'Khanate of Kokand',
+      onlyOver: ['Emirate of Bukhara', 'Russian Empire'],
+      feature: polyFeat([
+        [67.5, 43.6], [79.0, 43.2], [77.5, 39.2], [68.8, 39.4], [67.5, 43.6]
+      ])
+    },
+    // Taiping Heavenly Kingdom (1851–1864 peak around Nanjing & Lower Yangtze!)
+    {
+      target: 'Taiping Heavenly Kingdom',
+      onlyOver: ['Qing Dynasty'],
+      feature: polyFeat([
+        [115.6, 31.9], [120.8, 32.3], [122.2, 29.6], [120.2, 27.4],
+        [117.2, 27.6], [115.4, 29.6], [115.6, 31.9]
+      ])
+    },
+    // French Algeria (Northern/Coastal Algeria — French Empire Vassal)
+    {
+      target: 'French Algeria',
+      onlyOver: ['French Empire', 'French Algeria'],
+      feature: polyFeat([
+        [-2.5, 37.5], [8.8, 37.5], [8.5, 33.2], [-1.5, 32.5], [-2.5, 37.5]
+      ])
+    },
+    // Boer Republics in Southern Africa (Transvaal & Orange Free State)
+    {
+      target: 'Transvaal',
+      onlyOver: ['Cape Colony', 'British Empire'],
+      feature: polyFeat([
+        [25.2, -22.2], [31.6, -22.2], [31.5, -27.2], [25.2, -27.0], [25.2, -22.2]
+      ])
+    },
+    {
+      target: 'Orange Free State',
+      onlyOver: ['Cape Colony', 'British Empire'],
+      feature: polyFeat([
+        [24.4, -27.0], [29.6, -27.2], [28.6, -30.5], [24.4, -30.0], [24.4, -27.0]
       ])
     }
   ];
@@ -1105,11 +1698,11 @@
             grid[row + x] = idVal;
           }
         }
-      }
+  function resolveNationColor(name, idx, meta) {
+    if (meta && meta.colorOverrides && meta.colorOverrides[name]) {
+      const hex = meta.colorOverrides[name];
+      return { color: hex, rgb: hexToRgb(hex) };
     }
-  }
-
-  function resolveNationColor(name, idx) {
     if (HISTORICAL_COLORS[name]) {
       const hex = HISTORICAL_COLORS[name];
       return { color: hex, rgb: hexToRgb(hex) };
@@ -1283,53 +1876,53 @@
       const feat = features[i];
       if (!feat || !feat.geometry) continue;
       const resolved = resolveFeatureNationName(feat.properties, meta);
-      if (!resolved) continue;
-      const id = getOrCreateId(resolved);
-      if (id < 0) continue;
-
-      if (vassalNameSet.has(resolved)) {
-        deferredVassals.push({ feat, id });
-      } else {
-        rasterizeRings2x(collectFeatureRings(feat), id, rawVec, null);
-      }
-    }
-
-    // Paint Option B Vassals on top of colonial base polygons
-    for (let i = 0; i < deferredVassals.length; i++) {
-      rasterizeRings2x(collectFeatureRings(deferredVassals[i].feat), deferredVassals[i].id, rawVec, null);
-    }
-
-    // Step 1B: Stamp exact Natural Earth 50m polygons (cached!) for clean borders in 1960 & 1942
+    // Step 1B: Stamp exact Natural Earth 50m polygons (cached!) in declared order for clean borders
     if (meta.world50mStamps && meta.world50mStamps.length > 0) {
       try {
         const world50mFeats = await fetchWorld50mFeatures();
-        const isoToTarget = new Map();
-        const nameToTarget = new Map();
-        for (let i = 0; i < meta.world50mStamps.length; i++) {
-          const st = meta.world50mStamps[i];
-          const tId = getOrCreateId(st.target);
-          if (tId < 0) continue;
-          if (st.isos) st.isos.forEach(iso => isoToTarget.set(iso, tId));
-          if (st.names) st.names.forEach(nm => nameToTarget.set(nm.toLowerCase(), tId));
-        }
-        // Stamp Turkey last among 50m stamps so Hatay/Thrace are never clipped by neighbors
-        const deferredTurkey = [];
+        const featByIso = new Map();
+        const featByName = new Map();
         for (let i = 0; i < world50mFeats.length; i++) {
           const f = world50mFeats[i];
           if (!f || !f.geometry) continue;
           const isoStr = f.id != null ? String(f.id).padStart(3, '0') : '';
           const propName = (f.properties && f.properties.name) ? f.properties.name.toLowerCase() : '';
-          let tId = isoToTarget.has(isoStr) ? isoToTarget.get(isoStr) : undefined;
-          if (tId === undefined && nameToTarget.has(propName)) tId = nameToTarget.get(propName);
-          if (tId === undefined) continue;
-          if (isoStr === '792') {
-            deferredTurkey.push({ f, tId });
-          } else {
-            rasterizeRings2x(collectFeatureRings(f), tId, rawVec, null);
+          if (isoStr) {
+            if (!featByIso.has(isoStr)) featByIso.set(isoStr, []);
+            featByIso.get(isoStr).push(f);
+          }
+          if (propName) {
+            if (!featByName.has(propName)) featByName.set(propName, []);
+            featByName.get(propName).push(f);
           }
         }
-        for (let i = 0; i < deferredTurkey.length; i++) {
-          rasterizeRings2x(collectFeatureRings(deferredTurkey[i].f), deferredTurkey[i].tId, rawVec, null);
+        for (let i = 0; i < meta.world50mStamps.length; i++) {
+          const st = meta.world50mStamps[i];
+          const tId = getOrCreateId(st.target);
+          if (tId < 0) continue;
+          const stamped = new Set();
+          if (st.isos) {
+            for (let k = 0; k < st.isos.length; k++) {
+              const list = featByIso.get(st.isos[k]) || [];
+              for (let m = 0; m < list.length; m++) {
+                if (!stamped.has(list[m])) {
+                  stamped.add(list[m]);
+                  rasterizeRings2x(collectFeatureRings(list[m]), tId, rawVec, null, null);
+                }
+              }
+            }
+          }
+          if (st.names) {
+            for (let k = 0; k < st.names.length; k++) {
+              const list = featByName.get(st.names[k].toLowerCase()) || [];
+              for (let m = 0; m < list.length; m++) {
+                if (!stamped.has(list[m])) {
+                  stamped.add(list[m]);
+                  rasterizeRings2x(collectFeatureRings(list[m]), tId, rawVec, null, null);
+                }
+              }
+            }
+          }
         }
       } catch (e) {
         console.warn('[Frontlines Scenarios] 50m border stamp skipped:', e);
@@ -1389,10 +1982,10 @@
             rasterizeRings2x(collectFeatureRings(ov.feature), tId, rawVec, onlySet);
           }
         }
-      }
-
-      // B. 1861 Europe: Fractured Germany (Prussia/Bavaria/Hanover/Saxony), French Alsace, Danish Holstein, Austrian Venetia, Papal States
+      // B. 1861 Canadian Colonies, Fractured Europe & Global Historical Realms
+      applyOverlayList(OVERLAYS_1861_CANADA);
       applyOverlayList(OVERLAYS_1861_EUROPE);
+      applyOverlayList(OVERLAYS_1861_WORLD);
     }
 
     // Step 3: Downsample to 1440×720 simulation grid clipped strictly to real Natural Earth 50m landmasses
@@ -1497,7 +2090,7 @@
       oldToNew[oldId] = newId;
 
       const name = idToName[oldId];
-      const col = resolveNationColor(name, newId);
+      const col = resolveNationColor(name, newId, meta);
       const capInfo = lookupCapitalInfo(name, meta);
       finalDefs.push({
         iso: String(900 + newId),
@@ -2003,7 +2596,7 @@
     rebindStaticButtons();
 
     window.FRONTLINES_SCENARIOS = {
-      version: 3,
+      version: 4,
       getCurrentId() { return currentScenarioId; },
       list() { return Object.keys(SCENARIO_META); },
       switchTo: switchScenario
