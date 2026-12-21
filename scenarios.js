@@ -1,5 +1,5 @@
 // =============================================================================
-// FRONTLINES: WORLD 3D — HISTORICAL START DATES ENGINE (scenarios.js v7)
+// FRONTLINES: WORLD 3D — HISTORICAL START DATES ENGINE (scenarios.js v8)
 // Adds 4 playable world eras at full 2880×1440 HD vector resolution with
 // Option B Vassals (major dominions & colonies as Vassals, small colonies merged):
 //   • 2026 — Modern World (Default, 196 countries)
@@ -1549,158 +1549,6 @@
     }
   ];
 
-  // 1861 Europe: Exact Fractured Germany, Austrian Empire, Italy + Papal States, Balkans & Nordic Realms
-  const OVERLAYS_1861_EUROPE = [
-    // 1. Prussian East/West Prussia, Pomerania, Posen & Silesia (reclaimed from Congress Poland)
-    {
-      target: 'Kingdom of Prussia',
-      onlyOver: ['Russian Empire'],
-      feature: polyFeat([
-        [13.8, 54.6], [19.4, 54.7], [21.6, 55.9], [22.9, 54.4], [21.3, 53.3],
-        [18.8, 53.1], [17.6, 52.0], [18.5, 51.0], [19.1, 50.2], [16.5, 50.0],
-        [14.0, 51.0], [13.8, 54.6]
-      ])
-    },
-    // 2. Austrian Galicia & Bukovina (from Southern Poland & Western Ukraine)
-    {
-      target: 'Austrian Empire',
-      onlyOver: ['Russian Empire'],
-      feature: polyFeat([
-        [18.8, 50.2], [20.6, 50.4], [22.8, 50.6], [25.2, 50.2], [26.3, 48.6],
-        [25.6, 47.5], [22.5, 48.0], [18.8, 49.4], [18.8, 50.2]
-      ])
-    },
-    // 3. Austrian Transylvania & Banat (from Northern/Western Romania)
-    {
-      target: 'Austrian Empire',
-      onlyOver: ['United Principalities', 'Principality of Serbia'],
-      feature: polyFeat([
-        [20.2, 46.8], [23.8, 48.1], [26.1, 47.6], [26.35, 45.65],
-        [24.3, 45.45], [22.3, 44.75], [20.2, 44.8], [20.2, 46.8]
-      ])
-    },
-    // 4. Ottoman Dobruja (Black Sea strip south of Danube delta)
-    {
-      target: 'Ottoman Empire',
-      onlyOver: ['United Principalities'],
-      feature: polyFeat([
-        [27.7, 45.3], [29.8, 45.3], [29.2, 43.7], [27.3, 43.9], [27.7, 45.3]
-      ])
-    },
-    // 5. Ottoman Kosovo & Southern Serbia (Serbia in 1861 only extended down to ~43.3°N)
-    {
-      target: 'Ottoman Empire',
-      onlyOver: ['Principality of Serbia', 'Kingdom of Greece'],
-      feature: polyFeat([
-        [19.5, 43.45], [22.9, 43.45], [22.9, 41.7], [19.5, 41.7], [19.5, 43.45]
-      ])
-    },
-    // 6. Kingdom of Greece (Southern Greece, Peloponnese, Attica & Cyclades — Thessaly/Epirus/Crete stay Ottoman)
-    {
-      target: 'Kingdom of Greece',
-      onlyOver: ['Ottoman Empire'],
-      feature: polyFeat([
-        [20.5, 39.15], [24.6, 39.15], [26.3, 37.8], [26.0, 36.2],
-        [21.0, 36.2], [20.5, 39.15]
-      ])
-    },
-    // 7. Alsace-Lorraine in the Second French Empire (until 1871)
-    {
-      target: 'French Empire',
-      onlyOver: ['Kingdom of Prussia'],
-      feature: polyFeat([
-        [5.8, 49.55], [7.6, 49.15], [8.25, 48.95], [7.65, 47.45],
-        [6.8, 47.45], [5.8, 48.5], [5.8, 49.55]
-      ])
-    },
-    // 8. Schleswig-Holstein in Denmark (until 1864)
-    {
-      target: 'Denmark',
-      onlyOver: ['Kingdom of Prussia'],
-      feature: polyFeat([
-        [8.1, 55.4], [11.35, 55.4], [11.2, 53.55], [8.55, 53.85], [8.1, 55.4]
-      ])
-    },
-    // 9. Mecklenburg (Baltic duchies north of Brandenburg)
-    {
-      target: 'Mecklenburg',
-      onlyOver: ['Kingdom of Prussia'],
-      feature: polyFeat([
-        [10.7, 54.45], [13.85, 54.45], [13.7, 53.25], [10.6, 53.35], [10.7, 54.45]
-      ])
-    },
-    // 10. Kingdom of Hanover (NW Germany — preserves Prussian Rhineland-Westphalia to the SW)
-    {
-      target: 'Kingdom of Hanover',
-      onlyOver: ['Kingdom of Prussia'],
-      feature: polyFeat([
-        [6.7, 53.9], [10.65, 53.7], [11.35, 52.85], [10.65, 51.65],
-        [9.4, 51.6], [8.1, 52.25], [7.2, 52.25], [6.7, 53.9]
-      ])
-    },
-    // 11. Hesse (Electorate & Grand Duchy of Hesse — Central-West Germany)
-    {
-      target: 'Hesse',
-      onlyOver: ['Kingdom of Prussia'],
-      feature: polyFeat([
-        [8.15, 51.65], [10.2, 51.55], [10.2, 50.05], [8.9, 49.6],
-        [7.95, 50.0], [8.15, 51.65]
-      ])
-    },
-    // 12. Kingdom of Baden (SW Germany along the Rhine)
-    {
-      target: 'Kingdom of Baden',
-      onlyOver: ['Kingdom of Prussia'],
-      feature: polyFeat([
-        [7.45, 49.6], [8.9, 49.6], [8.65, 48.6], [9.25, 47.65],
-        [7.45, 47.55], [7.45, 49.6]
-      ])
-    },
-    // 13. Kingdom of Württemberg (between Baden and Bavaria)
-    {
-      target: 'Kingdom of Württemberg',
-      onlyOver: ['Kingdom of Prussia'],
-      feature: polyFeat([
-        [8.65, 49.6], [10.25, 49.55], [10.1, 47.65], [9.25, 47.65],
-        [8.65, 48.6], [8.65, 49.6]
-      ])
-    },
-    // 14. Kingdom of Bavaria (SE Germany)
-    {
-      target: 'Kingdom of Bavaria',
-      onlyOver: ['Kingdom of Prussia'],
-      feature: polyFeat([
-        [9.0, 50.55], [12.15, 50.32], [13.95, 48.75], [13.1, 47.3],
-        [10.05, 47.4], [10.15, 49.55], [9.0, 49.85], [9.0, 50.55]
-      ])
-    },
-    // 15. Kingdom of Saxony (Eastern Germany)
-    {
-      target: 'Kingdom of Saxony',
-      onlyOver: ['Kingdom of Prussia'],
-      feature: polyFeat([
-        [11.9, 51.55], [15.05, 51.52], [14.8, 50.8], [12.15, 50.25], [11.9, 51.55]
-      ])
-    },
-    // 16. Austrian Venetia (held by Austrian Empire until 1866)
-    {
-      target: 'Austrian Empire',
-      onlyOver: ['Kingdom of Italy'],
-      feature: polyFeat([
-        [10.65, 46.75], [13.95, 46.65], [13.95, 45.45], [12.55, 44.82],
-        [10.85, 45.0], [10.65, 46.75]
-      ])
-    },
-    // 17. Papal States (Rome & Lazio, protected by France until 1870)
-    {
-      target: 'Papal States',
-      onlyOver: ['Kingdom of Italy'],
-      feature: polyFeat([
-        [11.45, 42.75], [13.2, 42.65], [13.45, 41.3], [11.8, 41.75], [11.45, 42.75]
-      ])
-    }
-  ];
-
   // 1861 Global Historical Overlays (Arabia, Central Asia, Taiping China, French Algeria, Boer Republics)
   const OVERLAYS_1861_WORLD = [
     // Ottoman Hejaz (Red Sea coast of Arabia including Mecca & Medina)
@@ -2128,20 +1976,6 @@
         console.warn('[Frontlines Scenarios] us-atlas fallback active:', e);
       }
       germanyStateFeats = await fetchGermanyStatesGeo();
-    }
-    if (scenarioId === '1861') {
-      statusCb('Fetching official 10m US state borders (Union vs. Confederacy)...');
-      try {
-        const usTopo = await fetchCachedJson('us-states-10m', [
-          'https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json',
-          'https://unpkg.com/us-atlas@3/states-10m.json'
-        ]);
-        if (usTopo && usTopo.objects && usTopo.objects.states && typeof topojson !== 'undefined') {
-          usStatesGeo = topojson.feature(usTopo, usTopo.objects.states);
-        }
-      } catch (e) {
-        console.warn('[Frontlines Scenarios] us-atlas fallback active:', e);
-      }
     }
 
     // Ensure Natural Earth 50m 2880×1440 coastline mask is ready from visuals.js
@@ -3141,7 +2975,7 @@
     rebindStaticButtons();
 
     window.FRONTLINES_SCENARIOS = {
-      version: 7,
+      version: 8,
       getCurrentId() { return currentScenarioId; },
       list() { return Object.keys(SCENARIO_META); },
       switchTo: switchScenario
